@@ -20,6 +20,7 @@
 import InputController, * as inputcontrollerModule from "./inputcontroller.mjs";
 import Socket from "./socket.mjs";
 import UI from "./ui.mjs";
+import Haptics from "./haptics.mjs";
 
 const url = new URL("ws", location.href);
 url.protocol = url.protocol == "http:" ? "ws:" : "wss:";
@@ -28,6 +29,7 @@ const secret = location.hash.substr(1);
 const socket = new Socket(url, secret);
 const inputController = new InputController(socket);
 const ui = new UI(inputController);
+new Haptics(document.querySelector("#pad > .haptic-surface"));
 
 socket.addEventListener("config", (event) => {
     const config = event.detail;

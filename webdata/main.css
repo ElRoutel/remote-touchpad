@@ -491,3 +491,14 @@ html:has(#pad.black:not(.hidden)) body,
 #hint.fade {
     opacity: 0;
 }
+
+#haptics-debug {
+    position: fixed;
+    left: calc(var(--edge) + env(safe-area-inset-left));
+    bottom: calc(var(--edge) * 3 + env(safe-area-inset-bottom) + 3rem);
+    margin: 0;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.75rem;
+    pointer-events: none;
+    z-index: 2;
+}

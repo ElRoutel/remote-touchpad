@@ -21,7 +21,10 @@ Supports Flatpak's RemoteDesktop portal (for Wayland), X11, macOS and Windows.
   `<input type="checkbox" switch>`, so the browser's own click after a one
   finger tap toggles it and the iPhone vibrates. Since iOS 26.5 a click from
   script no longer vibrates, so two and three finger taps and the buttons
-  only vibrate on iOS 17.4 to 26.4.
+  only vibrate on iOS 17.4 to 26.4. Two switches take turns, so quick taps
+  don't toggle one that is still moving. Add `?debug` to the address (before
+  the `#`) to see how many taps should have vibrated, how many clicks iOS
+  sent, and the taps that got none.
 * Black screen mode: the ◐ button turns the touchpad fully black with no
   buttons, to feel more like a real trackpad. Hold the top right corner for
   a moment to turn it off. It is remembered on the next visit.
