@@ -82,7 +82,8 @@ export default class UI {
         this.#keyboard = new Keyboard(inputController,
             () => this.#activeScene?.classList.contains("keyboard-input"));
         this.#touchpad = new Touchpad(inputController,
-            (target) => target.classList.contains("touch-input"));
+            (target) => target.classList.contains("touch-input"),
+            this.#handleGesture.bind(this));
         document.addEventListener("mousedown", this.#handleMousedown.bind(this));
         document.addEventListener("touchend", this.#handleTouchend.bind(this));
         document.addEventListener("touchstart", this.#handleBlackExitTouchstart.bind(this), {passive: true});
@@ -140,6 +141,28 @@ export default class UI {
         sessionStorage.setItem("text-input", textInput.value);
         sendText.textContent = sendText.getAttribute(`data-${textInput.value ? "send" : "back"}-content`);
         textInput.focus();
+    }
+
+    // Gestures on the touchpad, only available with Hyprland
+    #handleGesture(gesture) {
+        if (!this.#deckEnabled) {
+            return;
+        }
+        switch (gesture) {
+        case "four-finger-double-tap":
+            this.showDeck("windows");
+            break;
+        case "three-finger-swipe-up":
+        case "three-finger-swipe-down":
+            this.#inputController.fullscreenToggle();
+            break;
+        case "four-finger-swipe-up":
+            this.#inputController.zoom(true);
+            break;
+        case "four-finger-swipe-down":
+            this.#inputController.zoom(false);
+            break;
+        }
     }
 
     #handleButtonClick(event) {

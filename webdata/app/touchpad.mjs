@@ -20,8 +20,12 @@
 import {POINTER_BUTTON_LEFT, POINTER_BUTTON_MIDDLE, POINTER_BUTTON_RIGHT} from "./inputcontroller.mjs";
 import * as compat from "./compat.mjs";
 
-// [1 Touch, 2 Touches, 3 Touches] (as pixel)
-const TOUCH_MOVE_THRESHOLD = [10, 15, 15];
+// [1 Touch, 2 Touches, 3 Touches, 4 Touches, 5 Touches] (as pixel)
+const TOUCH_MOVE_THRESHOLD = [10, 15, 15, 20, 20];
+// Distance three or four fingers must travel up or down for a swipe (as pixel)
+const SWIPE_THRESHOLD = 50;
+// Max time between two four-finger taps for a double tap (as milliseconds)
+const MULTI_TAP_TIMEOUT = 400;
 // Max time between consecutive touches for clicking or dragging (as milliseconds)
 const TOUCH_TIMEOUT = 250;
 // Max time between a tap and the next touch for dragging (as milliseconds)
@@ -79,12 +83,19 @@ export default class Touchpad {
     #dragging = false;
     #dragMoved = false;
     #draggingTimeout = null;
+    #swiped = false;
+    #lastFourFingerTapTimeStamp = -Infinity;
     #inputController;
     #checkAllowedCallback;
+    #gestureCallback;
 
-    constructor(inputController, checkAllowedCallback) {
+    // gestureCallback is called with "four-finger-double-tap",
+    // "three-finger-swipe-up", "three-finger-swipe-down",
+    // "four-finger-swipe-up" or "four-finger-swipe-down"
+    constructor(inputController, checkAllowedCallback, gestureCallback = () => {}) {
         this.#inputController = inputController;
         this.#checkAllowedCallback = checkAllowedCallback;
+        this.#gestureCallback = gestureCallback;
         document.addEventListener("touchstart", this.#handleTouchstart.bind(this));
         document.addEventListener("touchend", this.#handleTouchend.bind(this));
         document.addEventListener("touchcancel", this.#handleTouchend.bind(this));
@@ -116,6 +127,7 @@ export default class Touchpad {
         if (this.#ongoingTouches.length == 0) {
             this.#startTimeStamp = event.timeStamp;
             this.#moved = false;
+            this.#swiped = false;
         }
         const touches = event.changedTouches;
         let foundTouch = false;
@@ -193,7 +205,16 @@ export default class Touchpad {
                     this.#inputController.pointerButton(POINTER_BUTTON_LEFT, false);
                 }
             }
-            if (!endedDrag && !this.#moved && event.timeStamp - this.#startTimeStamp < TOUCH_TIMEOUT) {
+            if (!endedDrag && !this.#moved && this.#releasedCount == 4) {
+                if (event.timeStamp - this.#lastFourFingerTapTimeStamp < MULTI_TAP_TIMEOUT) {
+                    this.#lastFourFingerTapTimeStamp = -Infinity;
+                    compat.vibrate(CLICK_VIBRATION_PATTERN);
+                    this.#gestureCallback("four-finger-double-tap");
+                } else {
+                    this.#lastFourFingerTapTimeStamp = event.timeStamp;
+                }
+            } else if (!endedDrag && !this.#moved && this.#releasedCount <= 3 &&
+                event.timeStamp - this.#startTimeStamp < TOUCH_TIMEOUT) {
                 let button = 0;
                 if (this.#releasedCount == 1) {
                     button = POINTER_BUTTON_LEFT;
@@ -269,5 +290,29 @@ export default class Touchpad {
                     -sumX * this.#scrollSpeed, -sumY * this.#scrollSpeed, false);
             }
         }
+        this.#detectSwipe();
+    }
+
+    // Three or four fingers moving up or down together, once per gesture
+    #detectSwipe() {
+        const count = this.#ongoingTouches.length;
+        if (this.#swiped || this.#dragging || (count != 3 && count != 4)) {
+            return;
+        }
+        let dx = 0;
+        let dy = 0;
+        for (const touch of this.#ongoingTouches) {
+            dx += touch.pageX - touch.pageXStart;
+            dy += touch.pageY - touch.pageYStart;
+        }
+        dx /= count;
+        dy /= count;
+        if (Math.abs(dy) < SWIPE_THRESHOLD || Math.abs(dy) < Math.abs(dx)) {
+            return;
+        }
+        this.#swiped = true;
+        compat.vibrate(CLICK_VIBRATION_PATTERN);
+        const fingers = count == 3 ? "three" : "four";
+        this.#gestureCallback(`${fingers}-finger-swipe-${dy < 0 ? "up" : "down"}`);
     }
 }

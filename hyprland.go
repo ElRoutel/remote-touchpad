@@ -325,6 +325,67 @@ func newWorkspace() error {
 	return hyprctlDispatch("workspace", next)
 }
 
+// toggleFullscreen toggles fullscreen on the active window.
+func toggleFullscreen() error {
+	if hyprlandIsLua() {
+		return hyprctlDispatch("hl.dsp.window.fullscreen()")
+	}
+	return hyprctlDispatch("fullscreen", "0")
+}
+
+// Zoom factors around the cursor, stepped through by zoom
+var hyprlandZoomSteps = []float64{1, 1.5, 2, 3, 4}
+
+// zoom changes Hyprland's zoom around the cursor by one step.
+func zoom(zoomIn bool) error {
+	output, err := hyprctl("-j", "getoption", "cursor:zoom_factor")
+	if err != nil {
+		return err
+	}
+	var option struct {
+		Float *float64 `json:"float"`
+	}
+	if err := json.Unmarshal(output, &option); err != nil || option.Float == nil {
+		return fmt.Errorf("reading cursor:zoom_factor: %s", strings.TrimSpace(string(output)))
+	}
+	current := *option.Float
+	next := current
+	if zoomIn {
+		for _, step := range hyprlandZoomSteps {
+			if step > current+0.01 {
+				next = step
+				break
+			}
+		}
+	} else {
+		for i := len(hyprlandZoomSteps) - 1; i >= 0; i-- {
+			if hyprlandZoomSteps[i] < current-0.01 {
+				next = hyprlandZoomSteps[i]
+				break
+			}
+		}
+	}
+	if next == current {
+		return nil
+	}
+	value := strconv.FormatFloat(next, 'f', -1, 64)
+	var args []string
+	if hyprlandIsLua() {
+		args = []string{"eval", fmt.Sprintf("hl.config({ cursor = { zoom_factor = %s } })", value)}
+	} else {
+		args = []string{"keyword", "cursor:zoom_factor", value}
+	}
+	log.Printf("hyprland: hyprctl %s", strings.Join(args, " "))
+	output, err = hyprctl(args...)
+	if err != nil {
+		return err
+	}
+	if answer := strings.TrimSpace(string(output)); answer != "ok" {
+		return fmt.Errorf("hyprctl %s: %s", strings.Join(args, " "), answer)
+	}
+	return nil
+}
+
 // listBinds returns the binds shown on the page. The returned
 // hyprlandBinds are indexed by bind ID and must be used to run a bind, so
 // that only the user's own binds are ever run.

@@ -8,6 +8,10 @@ Supports Flatpak's RemoteDesktop portal (for Wayland), X11, macOS and Windows.
 
 ## Changes in this fork
 
+* Touchpad gestures with Hyprland: double tap with four fingers opens the
+  windows panel, swipe three fingers up or down to toggle fullscreen on the
+  active window, swipe four fingers up or down to zoom in or out around the
+  cursor (1x, 1.5x, 2x, 3x, 4x).
 * Same address on every start: the default port is 47100 and the secret is
   created once and saved in `~/.config/remote-touchpad/secret`, so a page
   added to the home screen keeps working. `-bind` and `-secret` still

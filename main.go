@@ -74,6 +74,8 @@ const (
 	commandBindList                byte = 'B'
 	commandBindRun                 byte = 'x'
 	commandWorkspaceNew            byte = 'n'
+	commandFullscreen              byte = 'F'
+	commandZoom                    byte = 'Z'
 )
 
 func isHyprlandCommand(commandWithArg string) bool {
@@ -81,7 +83,8 @@ func isHyprlandCommand(commandWithArg string) bool {
 		return false
 	}
 	switch commandWithArg[0] {
-	case commandWindowList, commandWindowFocus, commandBindList, commandBindRun, commandWorkspaceNew:
+	case commandWindowList, commandWindowFocus, commandBindList, commandBindRun, commandWorkspaceNew,
+		commandFullscreen, commandZoom:
 		return true
 	default:
 		return false
@@ -122,6 +125,20 @@ func processHyprlandCommand(ws *websocket.Conn, commandWithArg string, binds *[]
 			return errors.New("unexpected argument")
 		}
 		return newWorkspace()
+	case commandFullscreen:
+		if arg != "" {
+			return errors.New("unexpected argument")
+		}
+		return toggleFullscreen()
+	case commandZoom:
+		switch arg {
+		case "+":
+			return zoom(true)
+		case "-":
+			return zoom(false)
+		default:
+			return errors.New("invalid zoom direction")
+		}
 	default:
 		panic("unreachable")
 	}

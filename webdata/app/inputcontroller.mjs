@@ -51,6 +51,8 @@ const COMMAND_WINDOW_FOCUS = "f";
 const COMMAND_BIND_LIST = "B";
 const COMMAND_BIND_RUN = "x";
 const COMMAND_WORKSPACE_NEW = "n";
+const COMMAND_FULLSCREEN = "F";
+const COMMAND_ZOOM = "Z";
 
 export default class InputController {
     #updateRate = 0;
@@ -153,5 +155,13 @@ export default class InputController {
 
     workspaceNew() {
         this.#socket.send(COMMAND_WORKSPACE_NEW);
+    }
+
+    fullscreenToggle() {
+        this.#socket.send(COMMAND_FULLSCREEN);
+    }
+
+    zoom(zoomIn) {
+        this.#socket.send(`${COMMAND_ZOOM}${zoomIn ? "+" : "-"}`);
     }
 }
