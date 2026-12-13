@@ -46,6 +46,8 @@ const COMMAND_POINTER_SCROLL_IN_PROGRESS = "s";
 const COMMAND_POINTER_SCROLL_FINISHED = "S";
 const COMMAND_POINTER_MOVE = "m";
 const COMMAND_POINTER_BUTTON = "b";
+const COMMAND_WINDOW_LIST = "w";
+const COMMAND_WINDOW_FOCUS = "f";
 
 export default class InputController {
     #updateRate = 0;
@@ -128,5 +130,13 @@ export default class InputController {
 
     keyboardText(text) {
         this.#socket.send(`${COMMAND_KEYBOARD_TEXT}${text}`);
+    }
+
+    windowList() {
+        this.#socket.send(COMMAND_WINDOW_LIST);
+    }
+
+    windowFocus(address) {
+        this.#socket.send(`${COMMAND_WINDOW_FOCUS}${address}`);
     }
 }

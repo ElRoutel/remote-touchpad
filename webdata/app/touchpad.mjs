@@ -18,11 +18,18 @@
  */
 
 import {POINTER_BUTTON_LEFT, POINTER_BUTTON_MIDDLE, POINTER_BUTTON_RIGHT} from "./inputcontroller.mjs";
+import * as compat from "./compat.mjs";
 
 // [1 Touch, 2 Touches, 3 Touches] (as pixel)
 const TOUCH_MOVE_THRESHOLD = [10, 15, 15];
 // Max time between consecutive touches for clicking or dragging (as milliseconds)
 const TOUCH_TIMEOUT = 250;
+// Max time between a tap and the next touch for dragging (as milliseconds)
+const DRAG_TIMEOUT = 350;
+// Time the button stays pressed after lifting the finger while dragging,
+// to allow repositioning the finger (as milliseconds)
+const DRAG_LOCK_TIMEOUT = 500;
+const CLICK_VIBRATION_PATTERN = [10];
 // [[pixel/second, multiplicator], ...]
 const POINTER_ACCELERATION = [
     [0, 0],
@@ -70,6 +77,7 @@ export default class Touchpad {
     #releasedCount = 0;
     #ongoingTouches = [];
     #dragging = false;
+    #dragMoved = false;
     #draggingTimeout = null;
     #inputController;
     #checkAllowedCallback;
@@ -99,6 +107,7 @@ export default class Touchpad {
 
     #handleDraggingTimeout() {
         this.#draggingTimeout = null;
+        this.#dragMoved = false;
         this.#inputController.pointerButton(POINTER_BUTTON_LEFT, false);
     }
 
@@ -159,11 +168,22 @@ export default class Touchpad {
             this.#moved = true;
         }
         if (this.#ongoingTouches.length == 0 && this.#releasedCount >= 1) {
+            let endedDrag = false;
             if (this.#dragging) {
                 this.#dragging = false;
-                this.#inputController.pointerButton(POINTER_BUTTON_LEFT, false);
+                if (this.#dragMoved && this.#moved) {
+                    // Keep the button pressed, the drag continues if the pad
+                    // is touched again before the timeout
+                    this.#draggingTimeout = setTimeout(
+                        this.#handleDraggingTimeout.bind(this), DRAG_LOCK_TIMEOUT);
+                } else {
+                    // A tap ends the drag, a tap without dragging is a double click
+                    endedDrag = this.#dragMoved;
+                    this.#dragMoved = false;
+                    this.#inputController.pointerButton(POINTER_BUTTON_LEFT, false);
+                }
             }
-            if (!this.#moved && event.timeStamp - this.#startTimeStamp < TOUCH_TIMEOUT) {
+            if (!endedDrag && !this.#moved && event.timeStamp - this.#startTimeStamp < TOUCH_TIMEOUT) {
                 let button = 0;
                 if (this.#releasedCount == 1) {
                     button = POINTER_BUTTON_LEFT;
@@ -173,9 +193,10 @@ export default class Touchpad {
                     button = POINTER_BUTTON_MIDDLE;
                 }
                 this.#inputController.pointerButton(button, true);
+                compat.vibrate(CLICK_VIBRATION_PATTERN);
                 if (button == POINTER_BUTTON_LEFT) {
                     this.#draggingTimeout = setTimeout(
-                        this.#handleDraggingTimeout.bind(this), TOUCH_TIMEOUT);
+                        this.#handleDraggingTimeout.bind(this), DRAG_TIMEOUT);
                 } else {
                     this.#inputController.pointerButton(button, false);
                 }
@@ -221,6 +242,7 @@ export default class Touchpad {
         event.preventDefault();
         if (this.#moved && event.timeStamp - this.#lastEndTimeStamp >= TOUCH_TIMEOUT) {
             if (this.#ongoingTouches.length == 1 || this.#dragging) {
+                this.#dragMoved = this.#dragMoved || this.#dragging;
                 this.#inputController.pointerMove(
                     sumX * this.#moveSpeed, sumY * this.#moveSpeed);
             } else if (this.#ongoingTouches.length == 2) {

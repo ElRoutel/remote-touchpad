@@ -20,6 +20,7 @@
 <div id="pad" class="scene touch-input mouse-input keyboard-input allow-fullscreen">
     <p class="background">Touchpad</p>
     <button class="top left" onclick="app.showKeys()">≡</button>
+    <button class="top right hidden" id="show-windows" onclick="app.showWindows()">🪟</button>
     <button class="bottom left visible-if-fullscreen-enabled" onclick="app.toggleFullscreen()">⤢</button>
     <button class="bottom right" onclick="app.showTextInput()">⌨</button>
 </div>
@@ -92,6 +93,13 @@
         <button onclick="app.text(this.textContent)"><script>document.write(Intl.NumberFormat().formatToParts(1.1).find(x => x.type === "decimal").value)</script></button>
     </div>
     <button class="top right" onclick="app.setKeysPage(1, true)">⮂</button>
+    <button class="top left" onclick="history.back()">⯇</button>
+</div>
+
+<div id="windows" class="scene allow-fullscreen">
+    <div class="page"></div>
+    <p class="empty hidden">No windows</p>
+    <button class="top right" onclick="app.setWindowsPage(1, true)">⮂</button>
     <button class="top left" onclick="history.back()">⯇</button>
 </div>
 

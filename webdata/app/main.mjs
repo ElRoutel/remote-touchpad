@@ -35,6 +35,10 @@ socket.addEventListener("config", (event) => {
     ui.configure(config);
 });
 
+socket.addEventListener("windows", (event) => {
+    ui.updateWindows(event.detail);
+});
+
 socket.addEventListener("close", () => {
     ui.close();
 });
@@ -51,6 +55,8 @@ window.app = {
     toggleFullscreen: ui.toggleFullscreen.bind(ui),
     showTextInput: ui.showTextInput.bind(ui),
     showKeys: ui.showKeys.bind(ui),
+    showWindows: ui.showWindows.bind(ui),
+    setWindowsPage: ui.setWindowsPage.bind(ui),
     setKeysPage: ui.setKeysPage.bind(ui),
 };
 for (const name in inputcontrollerModule) {

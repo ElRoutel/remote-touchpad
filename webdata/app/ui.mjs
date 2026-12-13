@@ -24,6 +24,8 @@ import * as compat from "./compat.mjs";
 
 const IGNORE_CLICK_AFTER_TOUCH_DURATION = 1000; // milliseconds
 const CLICK_VIBRATION_PATTERN = [10];
+const WINDOWS_PER_PAGE = 8;
+const WINDOWS_REFRESH_INTERVAL = 2000; // milliseconds
 
 const buttons = document.querySelectorAll("button");
 const scenes = document.querySelectorAll("body > .scene");
@@ -35,6 +37,11 @@ const keysPages = keysScene.querySelectorAll(":scope > .page");
 const textInputScene = document.getElementById("text-input");
 const textInput = textInputScene.querySelector("textarea");
 const mouseScene = document.getElementById("mouse");
+const windowsScene = document.getElementById("windows");
+const windowsPage = windowsScene.querySelector(":scope > .page");
+const windowsEmpty = windowsScene.querySelector(":scope > .empty");
+const windowsPageButton = windowsScene.querySelector(":scope > button.right");
+const showWindowsButton = document.getElementById("show-windows");
 const sendText = document.getElementById("send-text");
 
 export default class UI {
@@ -43,6 +50,11 @@ export default class UI {
     #ready = false;
     #closed = false;
     #ignoreClickUntilTimeStamp = Number.MIN_VALUE;
+    #windowsEnabled = false;
+    #windows = [];
+    #windowsJSON = "";
+    #windowsPageIndex = 0;
+    #windowsRefreshInterval = null;
     #inputController;
     #mouse;
     #keyboard;
@@ -73,6 +85,8 @@ export default class UI {
         this.#mouse.configure(config);
         this.#keyboard.configure(config);
         this.#touchpad.configure(config);
+        this.#windowsEnabled = Boolean(config.windows);
+        showWindowsButton.classList.toggle("hidden", !this.#windowsEnabled);
         if (!this.#closed) {
             this.#ready = true;
         }
@@ -108,8 +122,9 @@ export default class UI {
     }
 
     #handleButtonClick(event) {
-        event.target.classList.add("click");
-        setTimeout(() => event.target.classList.remove("click"), 0);
+        const button = event.currentTarget;
+        button.classList.add("click");
+        setTimeout(() => button.classList.remove("click"), 0);
         compat.vibrate(CLICK_VIBRATION_PATTERN);
     }
 
@@ -133,6 +148,16 @@ export default class UI {
             compat.exitPointerLock();
         }
         textInput.value = "";
+        if (scene == windowsScene) {
+            if (this.#windowsRefreshInterval == null) {
+                this.#inputController.windowList();
+                this.#windowsRefreshInterval = setInterval(
+                    () => this.#inputController.windowList(), WINDOWS_REFRESH_INTERVAL);
+            }
+        } else if (this.#windowsRefreshInterval != null) {
+            clearInterval(this.#windowsRefreshInterval);
+            this.#windowsRefreshInterval = null;
+        }
         for (const otherScene of scenes) {
             otherScene.classList.toggle("hidden", otherScene != scene);
         }
@@ -161,6 +186,54 @@ export default class UI {
         if (history.state != this.#keysActiveName) {
             history.pushState(this.#keysActiveName, "");
         }
+    }
+
+    showWindows() {
+        this.#showScene(windowsScene);
+        if (history.state != "windows") {
+            history.pushState("windows", "");
+        }
+    }
+
+    setWindowsPage(index, relative = false) {
+        const pageCount = Math.max(1, Math.ceil(this.#windows.length / WINDOWS_PER_PAGE));
+        if (relative) {
+            index += this.#windowsPageIndex;
+        }
+        this.#windowsPageIndex = ((index % pageCount) + pageCount) % pageCount;
+        windowsPageButton.classList.toggle("hidden", pageCount <= 1);
+        windowsEmpty.classList.toggle("hidden", this.#windows.length > 0);
+        const start = this.#windowsPageIndex * WINDOWS_PER_PAGE;
+        const buttons = [];
+        for (const win of this.#windows.slice(start, start + WINDOWS_PER_PAGE)) {
+            const button = document.createElement("button");
+            button.setAttribute("tabindex", "-1");
+            button.classList.toggle("focused", win.focused);
+            const name = document.createElement("strong");
+            name.textContent = win.class || win.title;
+            const title = document.createElement("span");
+            title.textContent = win.title;
+            const workspace = document.createElement("small");
+            workspace.textContent = win.workspace;
+            button.append(name, title, workspace);
+            button.addEventListener("click", this.#handleButtonClick.bind(this));
+            button.addEventListener("click", () => {
+                this.#inputController.windowFocus(win.address);
+                history.back();
+            });
+            buttons.push(button);
+        }
+        windowsPage.replaceChildren(...buttons);
+    }
+
+    updateWindows(windows) {
+        const windowsJSON = JSON.stringify(windows);
+        if (windowsJSON == this.#windowsJSON) {
+            return;
+        }
+        this.#windows = windows;
+        this.#windowsJSON = windowsJSON;
+        this.setWindowsPage(this.#windowsPageIndex);
     }
 
     showTextInput() {
@@ -192,6 +265,8 @@ export default class UI {
             this.showKeys(history.state.substr("keys:".length));
         } else if (history.state == "text-input") {
             this.showTextInput();
+        } else if (history.state == "windows" && this.#windowsEnabled) {
+            this.showWindows();
         } else {
             this.#showScene(padScene);
         }

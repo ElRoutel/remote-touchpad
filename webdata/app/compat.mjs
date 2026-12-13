@@ -75,8 +75,26 @@ export const addPointerlockchangeEventListener = (listener) => {
     }
 };
 
+// HACK: Safari on iOS doesn't support navigator.vibrate, but since iOS 18
+// toggling a checkbox with the "switch" attribute produces haptic feedback.
+// This only works while handling a user gesture (e.g. touchend or click).
+const switchHapticFeedback = () => {
+    const label = document.createElement("label");
+    label.setAttribute("aria-hidden", "true");
+    label.style.display = "none";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.setAttribute("switch", "");
+    label.appendChild(input);
+    document.head.appendChild(label);
+    label.click();
+    document.head.removeChild(label);
+};
+
 export const vibrate = (pattern) => {
     if (navigator.vibrate) {
         navigator.vibrate(pattern);
+    } else {
+        switchHapticFeedback();
     }
 };

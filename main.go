@@ -58,6 +58,7 @@ type config struct {
 	MoveSpeed        float64 `json:"moveSpeed"`
 	MouseScrollSpeed float64 `json:"mouseScrollSpeed"`
 	MouseMoveSpeed   float64 `json:"mouseMoveSpeed"`
+	Windows          bool    `json:"windows"`
 }
 
 const (
@@ -67,7 +68,24 @@ const (
 	commandPointerScrollFinished   byte = 'S'
 	commandPointerMove             byte = 'm'
 	commandPointerButton           byte = 'b'
+	commandWindowList              byte = 'w'
+	commandWindowFocus             byte = 'f'
 )
+
+func processWindowCommand(ws *websocket.Conn, commandWithArg string) error {
+	switch commandWithArg[0] {
+	case commandWindowList:
+		list, err := listWindows()
+		if err != nil {
+			return err
+		}
+		return websocket.JSON.Send(ws, list)
+	case commandWindowFocus:
+		return focusWindow(commandWithArg[1:])
+	default:
+		panic("unreachable")
+	}
+}
 
 func processCommand(controller inputcontrol.Controller, commandWithArg string) error {
 	if len(commandWithArg) == 0 {
@@ -186,6 +204,7 @@ func main() {
 	flag.Float64Var(&config.MouseMoveSpeed, "mouse-move-speed", 1, "mouse move speed multiplier")
 	flag.Float64Var(&config.MouseScrollSpeed, "mouse-scroll-speed", 1, "mouse scroll speed multiplier")
 	flag.Parse()
+	config.Windows = windowManagerAvailable()
 	if showVersion {
 		fmt.Println(version)
 		return
@@ -263,6 +282,15 @@ func main() {
 		for {
 			if err := websocket.Message.Receive(ws, &message); err != nil {
 				return
+			}
+			if len(message) > 0 && (message[0] == commandWindowList || message[0] == commandWindowFocus) {
+				if !config.Windows {
+					return
+				}
+				if err := processWindowCommand(ws, message); err != nil {
+					log.Print(fmt.Errorf("windows: %w", err))
+				}
+				continue
 			}
 			if err := processCommand(controller, message); err != nil {
 				log.Print(fmt.Errorf("%s controller: %w", controllerName, err))

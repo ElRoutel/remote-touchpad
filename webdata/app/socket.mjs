@@ -46,14 +46,18 @@ export default class Socket extends EventTarget {
             this.#authenticated = true;
             return;
         }
-        let config;
+        let data;
         try {
-            config = JSON.parse(event.data);
+            data = JSON.parse(event.data);
         } catch (e) {
             this.#ws.close();
             throw (e);
         }
-        this.dispatchEvent(new CustomEvent("config", {detail: config}));
+        if (Array.isArray(data.windows)) {
+            this.dispatchEvent(new CustomEvent("windows", {detail: data.windows}));
+        } else {
+            this.dispatchEvent(new CustomEvent("config", {detail: data}));
+        }
     }
 
     #handle_ws_close() {
