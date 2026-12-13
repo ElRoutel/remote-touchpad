@@ -80,8 +80,15 @@ con un Apple ID gratis, sin Mac. Usa `Package.swift` y `xtool.yml` de esta carpe
    repítelo. Luego en Ajustes > General > VPN y gestión de dispositivos, confía
    en tu Apple ID y abre la app.
 
-   Para sacar solo el `.ipa` (por ejemplo, para instalarlo con iloader o
-   SideStore): `xtool dev build --ipa -c release`; queda en la carpeta `xtool/`.
+   Para sacar solo el `.ipa` sin firmar (por ejemplo, para instalarlo con
+   iloader o SideStore): `xtool dev build --ipa -c release`; queda en la carpeta
+   `xtool/`. Para esto no hace falta iniciar sesión en xtool: basta con instalar
+   el SDK con `xtool sdk install /ruta/a/Xcode.xip` en lugar de `xtool setup`.
+
+Si tu Apple ID tiene llaves de seguridad, Apple no da el código de 6 dígitos
+que piden xtool, SideStore e iloader. Usa un segundo Apple ID gratis, sin
+llaves de seguridad y con un número de teléfono para recibir el código por SMS,
+solo para firmar apps.
 
 Con un Apple ID gratis la firma dura 7 días: vuelve a correr
 `xtool dev run -c release` antes de que venza. Caben 3 apps firmadas a la vez.
