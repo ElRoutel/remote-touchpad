@@ -21,7 +21,7 @@ targets:
       - package: TouchpadCore
     scheme: {}
     info:
-      path: RemoteTouchpad/Info.plist
+      path: RemoteTouchpad-Info.plist
       properties:
         CFBundleDisplayName: Touchpad
         CFBundleShortVersionString: $(MARKETING_VERSION)
