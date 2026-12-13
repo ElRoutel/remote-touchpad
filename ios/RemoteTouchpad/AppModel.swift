@@ -290,7 +290,7 @@ extension AppModel: @preconcurrency TouchpadEngineDelegate {
         haptics.play(kind)
     }
 
-    func touchpadGesture(_ gesture: Gesture) {
+    func touchpadGesture(_ gesture: PadGesture) {
         guard hyprland else { return }
         switch gesture {
         case .fourFingerDoubleTap:

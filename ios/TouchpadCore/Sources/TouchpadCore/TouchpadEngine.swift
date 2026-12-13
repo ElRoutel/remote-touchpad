@@ -31,7 +31,7 @@ public enum HapticKind: String, CaseIterable, Sendable {
     case button
 }
 
-public enum Gesture: String, Sendable {
+public enum PadGesture: String, Sendable {
     case fourFingerDoubleTap
     case threeFingerSwipeUp
     case threeFingerSwipeDown
@@ -44,7 +44,7 @@ public protocol TouchpadEngineDelegate: AnyObject {
     func touchpadScroll(dx: Double, dy: Double, finish: Bool)
     func touchpadButton(_ button: PointerButton, pressed: Bool)
     func touchpadHaptic(_ kind: HapticKind)
-    func touchpadGesture(_ gesture: Gesture)
+    func touchpadGesture(_ gesture: PadGesture)
 }
 
 /// The touchpad gestures of the web app (webdata/app/touchpad.mjs), ported to Swift.
@@ -354,7 +354,7 @@ public final class TouchpadEngine {
         guard abs(dy) >= settings.swipeThreshold, abs(dy) >= abs(dx) else { return }
         swiped = true
         delegate?.touchpadHaptic(.gesture)
-        let gesture: Gesture
+        let gesture: PadGesture
         if count == 3 {
             gesture = dy < 0 ? .threeFingerSwipeUp : .threeFingerSwipeDown
         } else {

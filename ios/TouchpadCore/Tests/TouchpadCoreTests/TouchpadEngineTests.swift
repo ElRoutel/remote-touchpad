@@ -7,7 +7,7 @@ private final class Recorder: TouchpadEngineDelegate {
         case scroll(Double, Double, Bool)
         case button(PointerButton, Bool)
         case haptic(HapticKind)
-        case gesture(Gesture)
+        case gesture(PadGesture)
     }
 
     var events: [Event] = []
@@ -20,7 +20,7 @@ private final class Recorder: TouchpadEngineDelegate {
     }
     func touchpadButton(_ button: PointerButton, pressed: Bool) { events.append(.button(button, pressed)) }
     func touchpadHaptic(_ kind: HapticKind) { events.append(.haptic(kind)) }
-    func touchpadGesture(_ gesture: Gesture) { events.append(.gesture(gesture)) }
+    func touchpadGesture(_ gesture: PadGesture) { events.append(.gesture(gesture)) }
 
     var buttons: [Event] { events.filter { if case .button = $0 { return true } else { return false } } }
     var haptics: [HapticKind] {
