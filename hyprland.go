@@ -31,6 +31,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -66,8 +67,16 @@ type bindList struct {
 
 // hyprlandBind is a bind from "hyprctl binds" that can be run from the page.
 type hyprlandBind struct {
-	dispatcher, arg string
+	dispatcher, arg, key string
+	modmask, keycode     int
+	// luaRef is set for binds from a Lua config (Hyprland 0.53 and newer),
+	// where "arg" is the Lua registry reference of the bound function.
+	luaRef int
 }
+
+// Lua configs show bound dispatchers as "HL.Dispatcher(name)" and bound
+// Lua functions as "function: 0x...".
+var luaDispatcherRegexp = regexp.MustCompile(`^HL\.Dispatcher\(([a-z_]+)\)$`)
 
 const hyprlandModSuper = 64
 
@@ -93,6 +102,55 @@ func hyprlandAvailable() bool {
 	}
 	_, err := exec.LookPath("hyprctl")
 	return err == nil
+}
+
+// hyprlandIsLua reports whether Hyprland uses the Lua config, where
+// "hyprctl dispatch" takes Lua code instead of the old dispatcher syntax.
+// It is checked once, on first use.
+var hyprlandIsLua = sync.OnceValue(func() bool {
+	answer, err := hyprlandRepl("return 1")
+	isLua := err == nil && strings.TrimSpace(answer) == "1"
+	log.Printf("hyprland: Lua config: %v", isLua)
+	return isLua
+})
+
+// hyprlandRepl runs Lua code in Hyprland and returns what it returns.
+func hyprlandRepl(code string) (string, error) {
+	output, err := hyprctl("repl", code)
+	return string(output), err
+}
+
+// hyprlandLuaDetails returns, for each Lua registry reference, the first
+// value captured by the bound function, like the command of exec_cmd or
+// the workspace of a focus dispatcher. It is only used for labels, so
+// errors give an empty map.
+func hyprlandLuaDetails(refs []int) map[int]string {
+	details := map[int]string{}
+	if len(refs) == 0 {
+		return details
+	}
+	ids := make([]string, len(refs))
+	for i, ref := range refs {
+		ids[i] = strconv.Itoa(ref)
+	}
+	code := `return (function() local r, o = debug.getregistry(), {}
+for _, id in ipairs({` + strings.Join(ids, ",") + `}) do
+local f, v = r[id], nil
+if type(f) == "function" then local _, u = debug.getupvalue(f, 1); v = u end
+if type(v) == "string" or type(v) == "number" then
+o[#o + 1] = id .. "=" .. tostring(v):gsub("%s+", " ") end end
+return "RT\n" .. table.concat(o, "\n") end)()`
+	answer, err := hyprlandRepl(strings.ReplaceAll(code, "\n", " "))
+	if err != nil || !strings.HasPrefix(answer, "RT") {
+		return details
+	}
+	for _, line := range strings.Split(answer, "\n")[1:] {
+		id, value, ok := strings.Cut(line, "=")
+		if ref, err := strconv.Atoi(id); ok && err == nil {
+			details[ref] = strings.TrimSpace(value)
+		}
+	}
+	return details
 }
 
 func hyprctl(args ...string) ([]byte, error) {
@@ -164,64 +222,135 @@ func focusWindow(address string) error {
 	if !windowAddressRegexp.MatchString(address) {
 		return errors.New("invalid window address")
 	}
+	if hyprlandIsLua() {
+		return hyprctlDispatch(fmt.Sprintf(`hl.dsp.focus({ window = "address:%s" })`, address))
+	}
 	return hyprctlDispatch("focuswindow", "address:"+address)
 }
 
-// listBinds returns the SUPER binds of the global submap. The returned
-// hyprlandBinds are indexed by bind ID and must be used to run a bind, so
-// that only dispatchers from the user's own binds are ever run.
-func listBinds() (bindList, []hyprlandBind, error) {
+type hyprctlBind struct {
+	Mouse          bool   `json:"mouse"`
+	Modmask        int    `json:"modmask"`
+	Submap         string `json:"submap"`
+	Key            string `json:"key"`
+	Keycode        int    `json:"keycode"`
+	HasDescription bool   `json:"has_description"`
+	Description    string `json:"description"`
+	Dispatcher     string `json:"dispatcher"`
+	Arg            string `json:"arg"`
+}
+
+// readBinds returns the SUPER binds of the global submap that may be run
+// from the page, and the label of each.
+func readBinds(withDetails bool) ([]hyprlandBind, []string, error) {
 	output, err := hyprctl("-j", "binds")
 	if err != nil {
-		return bindList{}, nil, err
+		return nil, nil, err
 	}
-	var hyprBinds []struct {
-		Mouse          bool   `json:"mouse"`
-		Modmask        int    `json:"modmask"`
-		Submap         string `json:"submap"`
-		Key            string `json:"key"`
-		Keycode        int    `json:"keycode"`
-		HasDescription bool   `json:"has_description"`
-		Description    string `json:"description"`
-		Dispatcher     string `json:"dispatcher"`
-		Arg            string `json:"arg"`
-	}
+	var hyprBinds []hyprctlBind
 	if err := json.Unmarshal(output, &hyprBinds); err != nil {
-		return bindList{}, nil, err
+		return nil, nil, err
 	}
-	list := bindList{Binds: []bind{}}
-	var runnable []hyprlandBind
+	var binds []hyprlandBind
+	var labels []string
+	var described []bool
+	var luaRefs []int
 	for _, b := range hyprBinds {
-		if b.Mouse || b.Submap != "" || b.Modmask&hyprlandModSuper == 0 ||
-			b.Dispatcher == "" || hyprlandHiddenDispatchers[b.Dispatcher] {
+		if b.Mouse || b.Submap != "" || b.Modmask&hyprlandModSuper == 0 || b.Dispatcher == "" {
 			continue
 		}
-		var keys []string
-		for _, mod := range hyprlandModNames {
-			if b.Modmask&mod.mask != 0 {
-				keys = append(keys, mod.name)
+		name, label := b.Dispatcher, strings.TrimSpace(b.Dispatcher+" "+b.Arg)
+		luaRef := 0
+		if m := luaDispatcherRegexp.FindStringSubmatch(b.Dispatcher); m != nil {
+			name, label = m[1], strings.ReplaceAll(m[1], "_", " ")
+		} else if strings.HasPrefix(b.Dispatcher, "function:") {
+			name, label = "", "Lua function"
+		}
+		if name != b.Dispatcher {
+			ref, err := strconv.Atoi(b.Arg)
+			if err != nil || ref <= 0 {
+				continue
 			}
+			luaRef = ref
+			luaRefs = append(luaRefs, ref)
 		}
-		if b.Key != "" {
-			keys = append(keys, strings.ToUpper(b.Key))
-		} else {
-			keys = append(keys, "code:"+strconv.Itoa(b.Keycode))
+		if hyprlandHiddenDispatchers[name] {
+			continue
 		}
-		label := strings.TrimSpace(b.Dispatcher + " " + b.Arg)
 		if b.HasDescription && b.Description != "" {
 			label = b.Description
 		}
+		binds = append(binds, hyprlandBind{dispatcher: b.Dispatcher, arg: b.Arg,
+			key: b.Key, modmask: b.Modmask, keycode: b.Keycode, luaRef: luaRef})
+		labels = append(labels, label)
+		described = append(described, b.HasDescription && b.Description != "")
+	}
+	if !withDetails {
+		return binds, labels, nil
+	}
+	details := hyprlandLuaDetails(luaRefs)
+	for i, b := range binds {
+		if detail := details[b.luaRef]; b.luaRef != 0 && detail != "" && !described[i] {
+			if strings.HasPrefix(b.dispatcher, "HL.Dispatcher(exec_") {
+				labels[i] = detail
+			} else {
+				labels[i] += " " + detail
+			}
+		}
+	}
+	return binds, labels, nil
+}
+
+// listBinds returns the binds shown on the page. The returned
+// hyprlandBinds are indexed by bind ID and must be used to run a bind, so
+// that only the user's own binds are ever run.
+func listBinds() (bindList, []hyprlandBind, error) {
+	binds, labels, err := readBinds(true)
+	if err != nil {
+		return bindList{}, nil, err
+	}
+	list := bindList{Binds: []bind{}}
+	for i, b := range binds {
+		var keys []string
+		for _, mod := range hyprlandModNames {
+			if b.modmask&mod.mask != 0 {
+				keys = append(keys, mod.name)
+			}
+		}
+		if b.key != "" {
+			keys = append(keys, strings.ToUpper(b.key))
+		} else {
+			keys = append(keys, "code:"+strconv.Itoa(b.keycode))
+		}
 		list.Binds = append(list.Binds, bind{
-			ID:    len(runnable),
-			Label: label,
+			ID:    i,
+			Label: labels[i],
 			Keys:  strings.Join(keys, "+"),
 		})
-		runnable = append(runnable, hyprlandBind{dispatcher: b.Dispatcher, arg: b.Arg})
 	}
-	return list, runnable, nil
+	return list, binds, nil
 }
 
 func runBind(b hyprlandBind) error {
+	if b.luaRef != 0 {
+		// A Lua bind is run by its registry reference. References are
+		// reused after a config reload, so check that the bind still exists.
+		current, _, err := readBinds(false)
+		if err != nil {
+			return err
+		}
+		found := false
+		for _, c := range current {
+			if c == b {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return errors.New("this shortcut changed in your config, reopen the panel")
+		}
+		return hyprctlDispatch(fmt.Sprintf("debug.getregistry()[%d]", b.luaRef))
+	}
 	args := []string{b.dispatcher}
 	if b.arg != "" {
 		args = append(args, b.arg)

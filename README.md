@@ -18,7 +18,9 @@ Supports Flatpak's RemoteDesktop portal (for Wayland), X11, macOS and Windows.
   the SUPER shortcuts from the Hyprland config (tap to run one), read with
   `hyprctl`. Only binds from `hyprctl binds` can be run, the `exit` and
   `submap` binds are left out. The button only appears when running inside
-  Hyprland.
+  Hyprland. Works with the classic config and with the Lua config of newer
+  Hyprland versions, where `hyprctl dispatch` takes Lua code. Swipe sideways
+  to see more windows or shortcuts.
 * Frosted glass look.
 
 ## Installation

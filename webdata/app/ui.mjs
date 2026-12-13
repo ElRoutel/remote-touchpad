@@ -40,9 +40,9 @@ const textInput = textInputScene.querySelector("textarea");
 const mouseScene = document.getElementById("mouse");
 const deckScene = document.getElementById("deck");
 const deckTabButtons = deckScene.querySelectorAll(":scope > .tabs > button");
-const deckPage = deckScene.querySelector(":scope > .page");
+const deckCarousel = deckScene.querySelector(":scope > .carousel");
+const deckDots = deckScene.querySelector(":scope > .dots");
 const deckEmpty = deckScene.querySelector(":scope > .empty");
-const deckPageButton = deckScene.querySelector(":scope > button.right");
 const showDeckButton = document.getElementById("show-deck");
 const errorToast = document.getElementById("error");
 const sendText = document.getElementById("send-text");
@@ -68,6 +68,7 @@ export default class UI {
 
     constructor(inputController) {
         this.#inputController = inputController;
+        deckCarousel.addEventListener("scroll", this.#handleDeckScroll.bind(this), {passive: true});
         this.#mouse = new Mouse(inputController, mouseScene);
         this.#keyboard = new Keyboard(inputController,
             () => this.#activeScene?.classList.contains("keyboard-input"));
@@ -213,6 +214,7 @@ export default class UI {
         }
         if (this.#activeScene != deckScene) {
             this.#showScene(deckScene);
+            this.setDeckPage(this.#deckPageIndex[this.#deckTab], false);
         } else if (tabChanged) {
             this.#refreshDeck();
         }
@@ -247,37 +249,66 @@ export default class UI {
         }));
     }
 
-    setDeckPage(index, relative = false) {
-        const items = this.#deckItems();
-        const pageCount = Math.max(1, Math.ceil(items.length / DECK_ITEMS_PER_PAGE));
-        if (relative) {
-            index += this.#deckPageIndex[this.#deckTab];
-        }
-        index = ((index % pageCount) + pageCount) % pageCount;
+    // Scroll the carousel to a page
+    setDeckPage(index, smooth = true) {
+        const pageCount = deckCarousel.childElementCount;
+        index = Math.max(0, Math.min(index, pageCount - 1));
         this.#deckPageIndex[this.#deckTab] = index;
-        deckPageButton.classList.toggle("hidden", pageCount <= 1);
-        deckEmpty.textContent = this.#deckTab == "windows" ? "No windows" : "No shortcuts";
-        deckEmpty.classList.toggle("hidden", items.length > 0);
-        const buttons = [];
-        const start = index * DECK_ITEMS_PER_PAGE;
-        for (const item of items.slice(start, start + DECK_ITEMS_PER_PAGE)) {
-            const button = document.createElement("button");
-            button.setAttribute("tabindex", "-1");
-            button.classList.toggle("active", item.active);
-            for (const [i, line] of item.lines.entries()) {
-                const element = document.createElement(["strong", "span", "small"][i]);
-                element.textContent = line;
-                button.append(element);
-            }
-            button.addEventListener("click", this.#handleButtonClick.bind(this));
-            button.addEventListener("click", item.onTap);
-            buttons.push(button);
+        this.#updateDeckDots();
+        deckCarousel.scrollTo({left: index * deckCarousel.clientWidth, behavior: smooth ? "smooth" : "instant"});
+    }
+
+    #handleDeckScroll() {
+        const width = deckCarousel.clientWidth;
+        if (width <= 0 || deckCarousel.childElementCount == 0) {
+            return;
         }
-        deckPage.replaceChildren(...buttons);
+        const index = Math.round(deckCarousel.scrollLeft / width);
+        if (index != this.#deckPageIndex[this.#deckTab]) {
+            this.#deckPageIndex[this.#deckTab] = index;
+            this.#updateDeckDots();
+        }
+    }
+
+    #updateDeckDots() {
+        const index = this.#deckPageIndex[this.#deckTab];
+        for (const [i, dot] of [...deckDots.children].entries()) {
+            dot.classList.toggle("selected", i == index);
+        }
     }
 
     #renderDeck() {
-        this.setDeckPage(this.#deckPageIndex[this.#deckTab]);
+        const items = this.#deckItems();
+        deckEmpty.textContent = this.#deckTab == "windows" ? "No windows" : "No shortcuts";
+        deckEmpty.classList.toggle("hidden", items.length > 0);
+        const pages = [];
+        const dots = [];
+        for (let start = 0; start < items.length; start += DECK_ITEMS_PER_PAGE) {
+            const page = document.createElement("div");
+            page.className = "page";
+            for (const item of items.slice(start, start + DECK_ITEMS_PER_PAGE)) {
+                const button = document.createElement("button");
+                button.setAttribute("tabindex", "-1");
+                button.classList.toggle("active", item.active);
+                for (const [i, line] of item.lines.entries()) {
+                    const element = document.createElement(["strong", "span", "small"][i]);
+                    element.textContent = line;
+                    button.append(element);
+                }
+                button.addEventListener("click", this.#handleButtonClick.bind(this));
+                button.addEventListener("click", item.onTap);
+                page.append(button);
+            }
+            pages.push(page);
+            const dot = document.createElement("span");
+            const pageIndex = dots.length;
+            dot.addEventListener("click", () => this.setDeckPage(pageIndex));
+            dots.push(dot);
+        }
+        deckCarousel.replaceChildren(...pages);
+        deckDots.replaceChildren(...dots);
+        deckDots.classList.toggle("hidden", pages.length <= 1);
+        this.setDeckPage(this.#deckPageIndex[this.#deckTab], false);
     }
 
     updateWindows(windows) {
