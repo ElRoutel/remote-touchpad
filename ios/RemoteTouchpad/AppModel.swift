@@ -19,15 +19,15 @@ final class AppModel: ObservableObject {
         case windows, binds
     }
 
-    @Published private(set) var address: ServerAddress?
+    @Published private(set) var address: ServerAddress? = nil
     @Published private(set) var phase: Phase = .connecting
     @Published private(set) var serverConfig = ServerConfig()
     @Published private(set) var windows: [HyprWindow] = []
     @Published private(set) var binds: [HyprBind] = []
-    @Published var sheet: Sheet?
+    @Published var sheet: Sheet? = nil
     @Published var deckTab: DeckTab = .windows
     @Published private(set) var blackMode = UserDefaults.standard.bool(forKey: "black-mode")
-    @Published private(set) var toast: String?
+    @Published private(set) var toast: String? = nil
     @Published var settings: AppSettings {
         didSet {
             guard settings != oldValue else { return }

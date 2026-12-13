@@ -19,6 +19,7 @@ targets:
       - path: RemoteTouchpad
     dependencies:
       - package: TouchpadCore
+    scheme: {}
     info:
       path: RemoteTouchpad/Info.plist
       properties:

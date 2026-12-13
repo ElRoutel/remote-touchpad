@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import TouchpadCore
 
 struct HapticSettings: Codable, Equatable {
