@@ -24,7 +24,7 @@ import * as compat from "./compat.mjs";
 
 const IGNORE_CLICK_AFTER_TOUCH_DURATION = 1000; // milliseconds
 const CLICK_VIBRATION_PATTERN = [10];
-const WINDOWS_PER_PAGE = 8;
+const DECK_ITEMS_PER_PAGE = 8;
 const WINDOWS_REFRESH_INTERVAL = 2000; // milliseconds
 
 const buttons = document.querySelectorAll("button");
@@ -37,11 +37,12 @@ const keysPages = keysScene.querySelectorAll(":scope > .page");
 const textInputScene = document.getElementById("text-input");
 const textInput = textInputScene.querySelector("textarea");
 const mouseScene = document.getElementById("mouse");
-const windowsScene = document.getElementById("windows");
-const windowsPage = windowsScene.querySelector(":scope > .page");
-const windowsEmpty = windowsScene.querySelector(":scope > .empty");
-const windowsPageButton = windowsScene.querySelector(":scope > button.right");
-const showWindowsButton = document.getElementById("show-windows");
+const deckScene = document.getElementById("deck");
+const deckTabButtons = deckScene.querySelectorAll(":scope > .tabs > button");
+const deckPage = deckScene.querySelector(":scope > .page");
+const deckEmpty = deckScene.querySelector(":scope > .empty");
+const deckPageButton = deckScene.querySelector(":scope > button.right");
+const showDeckButton = document.getElementById("show-deck");
 const sendText = document.getElementById("send-text");
 
 export default class UI {
@@ -50,11 +51,13 @@ export default class UI {
     #ready = false;
     #closed = false;
     #ignoreClickUntilTimeStamp = Number.MIN_VALUE;
-    #windowsEnabled = false;
+    #deckEnabled = false;
+    #deckTab = null;
+    #deckPageIndex = {windows: 0, binds: 0};
     #windows = [];
     #windowsJSON = "";
-    #windowsPageIndex = 0;
-    #windowsRefreshInterval = null;
+    #binds = [];
+    #deckRefreshInterval = null;
     #inputController;
     #mouse;
     #keyboard;
@@ -85,8 +88,8 @@ export default class UI {
         this.#mouse.configure(config);
         this.#keyboard.configure(config);
         this.#touchpad.configure(config);
-        this.#windowsEnabled = Boolean(config.windows);
-        showWindowsButton.classList.toggle("hidden", !this.#windowsEnabled);
+        this.#deckEnabled = Boolean(config.hyprland);
+        showDeckButton.classList.toggle("hidden", !this.#deckEnabled);
         if (!this.#closed) {
             this.#ready = true;
         }
@@ -148,15 +151,19 @@ export default class UI {
             compat.exitPointerLock();
         }
         textInput.value = "";
-        if (scene == windowsScene) {
-            if (this.#windowsRefreshInterval == null) {
-                this.#inputController.windowList();
-                this.#windowsRefreshInterval = setInterval(
-                    () => this.#inputController.windowList(), WINDOWS_REFRESH_INTERVAL);
+        if (scene == deckScene) {
+            if (this.#deckRefreshInterval == null) {
+                this.#refreshDeck();
+                // Binds rarely change, they are only loaded when shown
+                this.#deckRefreshInterval = setInterval(() => {
+                    if (this.#deckTab == "windows") {
+                        this.#inputController.windowList();
+                    }
+                }, WINDOWS_REFRESH_INTERVAL);
             }
-        } else if (this.#windowsRefreshInterval != null) {
-            clearInterval(this.#windowsRefreshInterval);
-            this.#windowsRefreshInterval = null;
+        } else if (this.#deckRefreshInterval != null) {
+            clearInterval(this.#deckRefreshInterval);
+            this.#deckRefreshInterval = null;
         }
         for (const otherScene of scenes) {
             otherScene.classList.toggle("hidden", otherScene != scene);
@@ -188,42 +195,86 @@ export default class UI {
         }
     }
 
-    showWindows() {
-        this.#showScene(windowsScene);
-        if (history.state != "windows") {
-            history.pushState("windows", "");
+    showDeck(tab = null) {
+        if (tab != null) {
+            sessionStorage.setItem("deck-tab", tab);
+        }
+        const newTab = sessionStorage.getItem("deck-tab") == "binds" ? "binds" : "windows";
+        const tabChanged = newTab != this.#deckTab;
+        this.#deckTab = newTab;
+        for (const button of deckTabButtons) {
+            button.classList.toggle("selected", button.dataset.tab == this.#deckTab);
+        }
+        if (tabChanged) {
+            this.#renderDeck();
+        }
+        if (this.#activeScene != deckScene) {
+            this.#showScene(deckScene);
+        } else if (tabChanged) {
+            this.#refreshDeck();
+        }
+        if (history.state != "deck") {
+            history.pushState("deck", "");
         }
     }
 
-    setWindowsPage(index, relative = false) {
-        const pageCount = Math.max(1, Math.ceil(this.#windows.length / WINDOWS_PER_PAGE));
-        if (relative) {
-            index += this.#windowsPageIndex;
+    #refreshDeck() {
+        if (this.#deckTab == "windows") {
+            this.#inputController.windowList();
+        } else {
+            this.#inputController.bindList();
         }
-        this.#windowsPageIndex = ((index % pageCount) + pageCount) % pageCount;
-        windowsPageButton.classList.toggle("hidden", pageCount <= 1);
-        windowsEmpty.classList.toggle("hidden", this.#windows.length > 0);
-        const start = this.#windowsPageIndex * WINDOWS_PER_PAGE;
+    }
+
+    #deckItems() {
+        if (this.#deckTab == "windows") {
+            return this.#windows.map((win) => ({
+                lines: [win.class || win.title, win.title, `Workspace ${win.workspace}`],
+                active: win.focused,
+                onTap: () => {
+                    this.#inputController.windowFocus(win.address);
+                    history.back();
+                },
+            }));
+        }
+        return this.#binds.map((bind) => ({
+            lines: [bind.label, bind.keys],
+            active: false,
+            onTap: () => this.#inputController.bindRun(bind.id),
+        }));
+    }
+
+    setDeckPage(index, relative = false) {
+        const items = this.#deckItems();
+        const pageCount = Math.max(1, Math.ceil(items.length / DECK_ITEMS_PER_PAGE));
+        if (relative) {
+            index += this.#deckPageIndex[this.#deckTab];
+        }
+        index = ((index % pageCount) + pageCount) % pageCount;
+        this.#deckPageIndex[this.#deckTab] = index;
+        deckPageButton.classList.toggle("hidden", pageCount <= 1);
+        deckEmpty.textContent = this.#deckTab == "windows" ? "No windows" : "No shortcuts";
+        deckEmpty.classList.toggle("hidden", items.length > 0);
         const buttons = [];
-        for (const win of this.#windows.slice(start, start + WINDOWS_PER_PAGE)) {
+        const start = index * DECK_ITEMS_PER_PAGE;
+        for (const item of items.slice(start, start + DECK_ITEMS_PER_PAGE)) {
             const button = document.createElement("button");
             button.setAttribute("tabindex", "-1");
-            button.classList.toggle("focused", win.focused);
-            const name = document.createElement("strong");
-            name.textContent = win.class || win.title;
-            const title = document.createElement("span");
-            title.textContent = win.title;
-            const workspace = document.createElement("small");
-            workspace.textContent = win.workspace;
-            button.append(name, title, workspace);
+            button.classList.toggle("active", item.active);
+            for (const [i, line] of item.lines.entries()) {
+                const element = document.createElement(["strong", "span", "small"][i]);
+                element.textContent = line;
+                button.append(element);
+            }
             button.addEventListener("click", this.#handleButtonClick.bind(this));
-            button.addEventListener("click", () => {
-                this.#inputController.windowFocus(win.address);
-                history.back();
-            });
+            button.addEventListener("click", item.onTap);
             buttons.push(button);
         }
-        windowsPage.replaceChildren(...buttons);
+        deckPage.replaceChildren(...buttons);
+    }
+
+    #renderDeck() {
+        this.setDeckPage(this.#deckPageIndex[this.#deckTab]);
     }
 
     updateWindows(windows) {
@@ -233,7 +284,16 @@ export default class UI {
         }
         this.#windows = windows;
         this.#windowsJSON = windowsJSON;
-        this.setWindowsPage(this.#windowsPageIndex);
+        if (this.#deckTab == "windows") {
+            this.#renderDeck();
+        }
+    }
+
+    updateBinds(binds) {
+        this.#binds = binds;
+        if (this.#deckTab == "binds") {
+            this.#renderDeck();
+        }
     }
 
     showTextInput() {
@@ -265,8 +325,8 @@ export default class UI {
             this.showKeys(history.state.substr("keys:".length));
         } else if (history.state == "text-input") {
             this.showTextInput();
-        } else if (history.state == "windows" && this.#windowsEnabled) {
-            this.showWindows();
+        } else if (history.state == "deck" && this.#deckEnabled) {
+            this.showDeck();
         } else {
             this.#showScene(padScene);
         }

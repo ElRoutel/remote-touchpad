@@ -20,7 +20,7 @@
 <div id="pad" class="scene touch-input mouse-input keyboard-input allow-fullscreen">
     <p class="background">Touchpad</p>
     <button class="top left" onclick="app.showKeys()">≡</button>
-    <button class="top right hidden" id="show-windows" onclick="app.showWindows()">🪟</button>
+    <button class="top right hidden" id="show-deck" onclick="app.showDeck()">🪟</button>
     <button class="bottom left visible-if-fullscreen-enabled" onclick="app.toggleFullscreen()">⤢</button>
     <button class="bottom right" onclick="app.showTextInput()">⌨</button>
 </div>
@@ -96,10 +96,14 @@
     <button class="top left" onclick="history.back()">⯇</button>
 </div>
 
-<div id="windows" class="scene allow-fullscreen">
+<div id="deck" class="scene allow-fullscreen">
+    <div class="tabs">
+        <button data-tab="windows" onclick="app.showDeck(this.dataset.tab)">Windows</button>
+        <button data-tab="binds" onclick="app.showDeck(this.dataset.tab)">Shortcuts</button>
+    </div>
     <div class="page"></div>
-    <p class="empty hidden">No windows</p>
-    <button class="top right" onclick="app.setWindowsPage(1, true)">⮂</button>
+    <p class="empty hidden"></p>
+    <button class="top right" onclick="app.setDeckPage(1, true)">⮂</button>
     <button class="top left" onclick="history.back()">⯇</button>
 </div>
 

@@ -55,6 +55,8 @@ export default class Socket extends EventTarget {
         }
         if (Array.isArray(data.windows)) {
             this.dispatchEvent(new CustomEvent("windows", {detail: data.windows}));
+        } else if (Array.isArray(data.binds)) {
+            this.dispatchEvent(new CustomEvent("binds", {detail: data.binds}));
         } else {
             this.dispatchEvent(new CustomEvent("config", {detail: data}));
         }

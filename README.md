@@ -14,9 +14,12 @@ Supports Flatpak's RemoteDesktop portal (for Wayland), X11, macOS and Windows.
 * Easier dragging and selecting: tap, then touch again and move.
   The button stays pressed for a moment after lifting the finger, so the
   finger can be repositioned; a tap ends the drag.
-* Window switcher for Hyprland: lists the open windows (via `hyprctl`) and
-  focuses the one that is tapped. The button only appears when running
-  inside Hyprland.
+* Panel for Hyprland with two tabs: the open windows (tap to focus one) and
+  the SUPER shortcuts from the Hyprland config (tap to run one), read with
+  `hyprctl`. Only binds from `hyprctl binds` can be run, the `exit` and
+  `submap` binds are left out. The button only appears when running inside
+  Hyprland.
+* Frosted glass look.
 
 ## Installation
 

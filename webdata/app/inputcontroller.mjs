@@ -48,6 +48,8 @@ const COMMAND_POINTER_MOVE = "m";
 const COMMAND_POINTER_BUTTON = "b";
 const COMMAND_WINDOW_LIST = "w";
 const COMMAND_WINDOW_FOCUS = "f";
+const COMMAND_BIND_LIST = "B";
+const COMMAND_BIND_RUN = "x";
 
 export default class InputController {
     #updateRate = 0;
@@ -138,5 +140,13 @@ export default class InputController {
 
     windowFocus(address) {
         this.#socket.send(`${COMMAND_WINDOW_FOCUS}${address}`);
+    }
+
+    bindList() {
+        this.#socket.send(COMMAND_BIND_LIST);
+    }
+
+    bindRun(id) {
+        this.#socket.send(`${COMMAND_BIND_RUN}${id}`);
     }
 }

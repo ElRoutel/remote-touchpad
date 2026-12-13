@@ -27,6 +27,8 @@ import (
 	"os/exec"
 	"regexp"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -46,9 +48,40 @@ type windowList struct {
 	Windows []window `json:"windows"`
 }
 
-// windowManagerAvailable reports whether open windows can be listed and
-// focused. Only Hyprland is supported.
-func windowManagerAvailable() bool {
+type bind struct {
+	ID    int    `json:"id"`
+	Label string `json:"label"`
+	Keys  string `json:"keys"`
+}
+
+type bindList struct {
+	Binds []bind `json:"binds"`
+}
+
+// hyprlandBind is a bind from "hyprctl binds" that can be run from the page.
+type hyprlandBind struct {
+	dispatcher, arg string
+}
+
+const hyprlandModSuper = 64
+
+var hyprlandModNames = []struct {
+	mask int
+	name string
+}{
+	{64, "SUPER"}, {4, "CTRL"}, {8, "ALT"}, {1, "SHIFT"},
+	{2, "CAPS"}, {16, "MOD2"}, {32, "MOD3"}, {128, "MOD5"},
+}
+
+// Dispatchers that are not offered on the page, because they end the
+// session or need the keyboard afterwards
+var hyprlandHiddenDispatchers = map[string]bool{
+	"exit":   true,
+	"submap": true,
+}
+
+// hyprlandAvailable reports whether windows and binds can be used.
+func hyprlandAvailable() bool {
 	if os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") == "" {
 		return false
 	}
@@ -106,5 +139,68 @@ func focusWindow(address string) error {
 		return errors.New("invalid window address")
 	}
 	_, err := hyprctl("dispatch", "focuswindow", "address:"+address)
+	return err
+}
+
+// listBinds returns the SUPER binds of the global submap. The returned
+// hyprlandBinds are indexed by bind ID and must be used to run a bind, so
+// that only dispatchers from the user's own binds are ever run.
+func listBinds() (bindList, []hyprlandBind, error) {
+	output, err := hyprctl("-j", "binds")
+	if err != nil {
+		return bindList{}, nil, err
+	}
+	var hyprBinds []struct {
+		Mouse          bool   `json:"mouse"`
+		Modmask        int    `json:"modmask"`
+		Submap         string `json:"submap"`
+		Key            string `json:"key"`
+		Keycode        int    `json:"keycode"`
+		HasDescription bool   `json:"has_description"`
+		Description    string `json:"description"`
+		Dispatcher     string `json:"dispatcher"`
+		Arg            string `json:"arg"`
+	}
+	if err := json.Unmarshal(output, &hyprBinds); err != nil {
+		return bindList{}, nil, err
+	}
+	list := bindList{Binds: []bind{}}
+	var runnable []hyprlandBind
+	for _, b := range hyprBinds {
+		if b.Mouse || b.Submap != "" || b.Modmask&hyprlandModSuper == 0 ||
+			b.Dispatcher == "" || hyprlandHiddenDispatchers[b.Dispatcher] {
+			continue
+		}
+		var keys []string
+		for _, mod := range hyprlandModNames {
+			if b.Modmask&mod.mask != 0 {
+				keys = append(keys, mod.name)
+			}
+		}
+		if b.Key != "" {
+			keys = append(keys, strings.ToUpper(b.Key))
+		} else {
+			keys = append(keys, "code:"+strconv.Itoa(b.Keycode))
+		}
+		label := strings.TrimSpace(b.Dispatcher + " " + b.Arg)
+		if b.HasDescription && b.Description != "" {
+			label = b.Description
+		}
+		list.Binds = append(list.Binds, bind{
+			ID:    len(runnable),
+			Label: label,
+			Keys:  strings.Join(keys, "+"),
+		})
+		runnable = append(runnable, hyprlandBind{dispatcher: b.Dispatcher, arg: b.Arg})
+	}
+	return list, runnable, nil
+}
+
+func runBind(b hyprlandBind) error {
+	args := []string{"dispatch", b.dispatcher}
+	if b.arg != "" {
+		args = append(args, b.arg)
+	}
+	_, err := hyprctl(args...)
 	return err
 }

@@ -58,7 +58,7 @@ type config struct {
 	MoveSpeed        float64 `json:"moveSpeed"`
 	MouseScrollSpeed float64 `json:"mouseScrollSpeed"`
 	MouseMoveSpeed   float64 `json:"mouseMoveSpeed"`
-	Windows          bool    `json:"windows"`
+	Hyprland         bool    `json:"hyprland"`
 }
 
 const (
@@ -70,9 +70,26 @@ const (
 	commandPointerButton           byte = 'b'
 	commandWindowList              byte = 'w'
 	commandWindowFocus             byte = 'f'
+	commandBindList                byte = 'B'
+	commandBindRun                 byte = 'x'
 )
 
-func processWindowCommand(ws *websocket.Conn, commandWithArg string) error {
+func isHyprlandCommand(commandWithArg string) bool {
+	if len(commandWithArg) == 0 {
+		return false
+	}
+	switch commandWithArg[0] {
+	case commandWindowList, commandWindowFocus, commandBindList, commandBindRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// processHyprlandCommand handles commands for the window and bind panels.
+// binds holds the binds last sent to this client, only these can be run.
+func processHyprlandCommand(ws *websocket.Conn, commandWithArg string, binds *[]hyprlandBind) error {
+	arg := commandWithArg[1:]
 	switch commandWithArg[0] {
 	case commandWindowList:
 		list, err := listWindows()
@@ -81,7 +98,23 @@ func processWindowCommand(ws *websocket.Conn, commandWithArg string) error {
 		}
 		return websocket.JSON.Send(ws, list)
 	case commandWindowFocus:
-		return focusWindow(commandWithArg[1:])
+		return focusWindow(arg)
+	case commandBindList:
+		list, runnable, err := listBinds()
+		if err != nil {
+			return err
+		}
+		*binds = runnable
+		return websocket.JSON.Send(ws, list)
+	case commandBindRun:
+		id, err := strconv.Atoi(arg)
+		if err != nil {
+			return err
+		}
+		if id < 0 || id >= len(*binds) {
+			return errors.New("unknown bind")
+		}
+		return runBind((*binds)[id])
 	default:
 		panic("unreachable")
 	}
@@ -204,7 +237,7 @@ func main() {
 	flag.Float64Var(&config.MouseMoveSpeed, "mouse-move-speed", 1, "mouse move speed multiplier")
 	flag.Float64Var(&config.MouseScrollSpeed, "mouse-scroll-speed", 1, "mouse scroll speed multiplier")
 	flag.Parse()
-	config.Windows = windowManagerAvailable()
+	config.Hyprland = hyprlandAvailable()
 	if showVersion {
 		fmt.Println(version)
 		return
@@ -279,16 +312,17 @@ func main() {
 			return
 		}
 		websocket.JSON.Send(ws, config)
+		var binds []hyprlandBind
 		for {
 			if err := websocket.Message.Receive(ws, &message); err != nil {
 				return
 			}
-			if len(message) > 0 && (message[0] == commandWindowList || message[0] == commandWindowFocus) {
-				if !config.Windows {
+			if isHyprlandCommand(message) {
+				if !config.Hyprland {
 					return
 				}
-				if err := processWindowCommand(ws, message); err != nil {
-					log.Print(fmt.Errorf("windows: %w", err))
+				if err := processHyprlandCommand(ws, message, &binds); err != nil {
+					log.Print(fmt.Errorf("hyprland: %w", err))
 				}
 				continue
 			}
