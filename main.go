@@ -401,6 +401,7 @@ func main() {
 	} else {
 		log.Printf("QR code error: %v", err)
 	}
+	fmt.Printf("Stream deck only: %s://%s/?deck#%s\n", scheme, domain, secret)
 	if !tls {
 		fmt.Println("▌   WARNING: TLS is not enabled    ▐")
 		fmt.Println("▌Don't use in an untrusted network!▐")

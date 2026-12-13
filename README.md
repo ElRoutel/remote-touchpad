@@ -31,6 +31,10 @@ Supports Flatpak's RemoteDesktop portal (for Wayland), X11, macOS and Windows.
 * Easier dragging and selecting: tap, then touch again and move.
   The button stays pressed for a moment after lifting the finger, so the
   finger can be repositioned; a tap ends the drag.
+* Stream deck only page: add `?deck` before the `#` in the address (the
+  server prints it as "Stream deck only"). That page opens straight on the
+  windows and shortcuts panel and stays there after a tap, for a second
+  phone used only as a stream deck.
 * Press and hold: rest one finger still on the pad for half a second to
   press the left button. Move to drag; it releases like the drag above.
 * Panel for Hyprland with two tabs: the open windows (tap to focus one) and

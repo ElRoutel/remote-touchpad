@@ -259,6 +259,10 @@ textarea:focus {
     padding: calc(var(--edge) + env(safe-area-inset-top)) var(--edge) calc(var(--edge) + env(safe-area-inset-bottom));
 }
 
+#deck.only > .top.left {
+    display: none;
+}
+
 #deck .tabs {
     display: flex;
     align-self: center;
