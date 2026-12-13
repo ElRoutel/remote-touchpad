@@ -33,6 +33,11 @@ const DRAG_TIMEOUT = 350;
 // Time the button stays pressed after lifting the finger while dragging,
 // to allow repositioning the finger (as milliseconds)
 const DRAG_LOCK_TIMEOUT = 500;
+// Time one still finger must rest on the pad to press and hold the left
+// button (as milliseconds)
+const HOLD_TIMEOUT = 500;
+// Distance the finger may drift while resting for a hold (as pixel)
+const HOLD_MOVE_THRESHOLD = 10;
 const CLICK_VIBRATION_PATTERN = [10];
 // [[pixel/second, multiplicator], ...]
 const POINTER_ACCELERATION = [
@@ -83,6 +88,7 @@ export default class Touchpad {
     #dragging = false;
     #dragMoved = false;
     #draggingTimeout = null;
+    #holdTimeout = null;
     #swiped = false;
     #lastFourFingerTapTimeStamp = -Infinity;
     #inputController;
@@ -120,6 +126,26 @@ export default class Touchpad {
         this.#draggingTimeout = null;
         this.#dragMoved = false;
         this.#inputController.pointerButton(POINTER_BUTTON_LEFT, false);
+    }
+
+    #cancelHold() {
+        if (this.#holdTimeout != null) {
+            clearTimeout(this.#holdTimeout);
+            this.#holdTimeout = null;
+        }
+    }
+
+    // One finger rested long enough: press the left button and keep it
+    // pressed, moving the finger now drags like the tap-and-drag gesture
+    #handleHoldTimeout() {
+        this.#holdTimeout = null;
+        if (this.#ongoingTouches.length != 1 || this.#dragging) {
+            return;
+        }
+        this.#dragging = true;
+        this.#dragMoved = false;
+        this.#inputController.pointerButton(POINTER_BUTTON_LEFT, true);
+        compat.vibrate(CLICK_VIBRATION_PATTERN);
     }
 
     #handleTouchstart(event) {
@@ -160,6 +186,13 @@ export default class Touchpad {
             this.#draggingTimeout = null;
             this.#dragging = true;
         }
+        // Only a single fresh finger can start a hold, a tap-and-drag
+        // already holds the button
+        this.#cancelHold();
+        if (this.#ongoingTouches.length == 1 && !this.#dragging) {
+            this.#holdTimeout = setTimeout(
+                this.#handleHoldTimeout.bind(this), HOLD_TIMEOUT);
+        }
         this.#inputController.pointerScroll(0, 0, true);
     }
 
@@ -178,6 +211,7 @@ export default class Touchpad {
         if (!foundTouch) {
             return;
         }
+        this.#cancelHold();
         // Let the browser's click through only for a one finger tap that
         // clicks, it toggles the hidden switch and vibrates on iOS
         let nativeClick = false;
@@ -254,6 +288,15 @@ export default class Touchpad {
                 continue;
             }
             foundTouch = true;
+            if (this.#holdTimeout != null) {
+                const drift = Math.sqrt(
+                    Math.pow(touches[i].pageX - this.#ongoingTouches[idx].pageXStart, 2) +
+                    Math.pow(touches[i].pageY - this.#ongoingTouches[idx].pageYStart, 2)
+                );
+                if (drift > HOLD_MOVE_THRESHOLD) {
+                    this.#cancelHold();
+                }
+            }
             if (!this.#moved) {
                 const dist = Math.sqrt(
                     Math.pow(touches[i].pageX - this.#ongoingTouches[idx].pageXStart, 2) +
