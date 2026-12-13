@@ -332,6 +332,7 @@ textarea:focus {
 
 #deck .page button > * {
     max-width: 100%;
+    pointer-events: none;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -350,6 +351,24 @@ textarea:focus {
 #deck .page button > small {
     color: rgba(255, 255, 255, 0.5);
     font-size: 0.75rem;
+}
+
+#error {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--edge) * 2 + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    max-width: calc(100% - 2rem);
+    padding: 0.6rem 1rem;
+    border-radius: var(--radius);
+    background: rgba(120, 10, 30, 0.6);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid rgba(255, 120, 140, 0.4);
+    font-size: 0.9rem;
+    pointer-events: none;
+    z-index: 2;
 }
 
 #deck .empty {

@@ -26,6 +26,7 @@ const IGNORE_CLICK_AFTER_TOUCH_DURATION = 1000; // milliseconds
 const CLICK_VIBRATION_PATTERN = [10];
 const DECK_ITEMS_PER_PAGE = 8;
 const WINDOWS_REFRESH_INTERVAL = 2000; // milliseconds
+const ERROR_DURATION = 6000; // milliseconds
 
 const buttons = document.querySelectorAll("button");
 const scenes = document.querySelectorAll("body > .scene");
@@ -43,6 +44,7 @@ const deckPage = deckScene.querySelector(":scope > .page");
 const deckEmpty = deckScene.querySelector(":scope > .empty");
 const deckPageButton = deckScene.querySelector(":scope > button.right");
 const showDeckButton = document.getElementById("show-deck");
+const errorToast = document.getElementById("error");
 const sendText = document.getElementById("send-text");
 
 export default class UI {
@@ -58,6 +60,7 @@ export default class UI {
     #windowsJSON = "";
     #binds = [];
     #deckRefreshInterval = null;
+    #errorTimeout = null;
     #inputController;
     #mouse;
     #keyboard;
@@ -294,6 +297,13 @@ export default class UI {
         if (this.#deckTab == "binds") {
             this.#renderDeck();
         }
+    }
+
+    showError(message) {
+        errorToast.textContent = message;
+        errorToast.classList.remove("hidden");
+        clearTimeout(this.#errorTimeout);
+        this.#errorTimeout = setTimeout(() => errorToast.classList.add("hidden"), ERROR_DURATION);
     }
 
     showTextInput() {

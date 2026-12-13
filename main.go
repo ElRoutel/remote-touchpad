@@ -323,6 +323,7 @@ func main() {
 				}
 				if err := processHyprlandCommand(ws, message, &binds); err != nil {
 					log.Print(fmt.Errorf("hyprland: %w", err))
+					websocket.JSON.Send(ws, errorMessage{Error: err.Error()})
 				}
 				continue
 			}

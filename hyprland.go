@@ -23,6 +23,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"regexp"
@@ -52,6 +54,10 @@ type bind struct {
 	ID    int    `json:"id"`
 	Label string `json:"label"`
 	Keys  string `json:"keys"`
+}
+
+type errorMessage struct {
+	Error string `json:"error"`
 }
 
 type bindList struct {
@@ -92,7 +98,27 @@ func hyprlandAvailable() bool {
 func hyprctl(args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), hyprctlTimeout)
 	defer cancel()
-	return exec.CommandContext(ctx, "hyprctl", args...).Output()
+	output, err := exec.CommandContext(ctx, "hyprctl", args...).CombinedOutput()
+	if err != nil {
+		return output, fmt.Errorf("hyprctl %s: %w: %s",
+			strings.Join(args, " "), err, strings.TrimSpace(string(output)))
+	}
+	return output, nil
+}
+
+// hyprctlDispatch runs a dispatcher. hyprctl exits successfully even when
+// the dispatcher fails, so its answer is checked as well.
+func hyprctlDispatch(args ...string) error {
+	args = append([]string{"dispatch"}, args...)
+	log.Printf("hyprland: hyprctl %s", strings.Join(args, " "))
+	output, err := hyprctl(args...)
+	if err != nil {
+		return err
+	}
+	if answer := strings.TrimSpace(string(output)); answer != "ok" {
+		return fmt.Errorf("hyprctl %s: %s", strings.Join(args, " "), answer)
+	}
+	return nil
 }
 
 func listWindows() (windowList, error) {
@@ -138,8 +164,7 @@ func focusWindow(address string) error {
 	if !windowAddressRegexp.MatchString(address) {
 		return errors.New("invalid window address")
 	}
-	_, err := hyprctl("dispatch", "focuswindow", "address:"+address)
-	return err
+	return hyprctlDispatch("focuswindow", "address:"+address)
 }
 
 // listBinds returns the SUPER binds of the global submap. The returned
@@ -197,10 +222,9 @@ func listBinds() (bindList, []hyprlandBind, error) {
 }
 
 func runBind(b hyprlandBind) error {
-	args := []string{"dispatch", b.dispatcher}
+	args := []string{b.dispatcher}
 	if b.arg != "" {
 		args = append(args, b.arg)
 	}
-	_, err := hyprctl(args...)
-	return err
+	return hyprctlDispatch(args...)
 }

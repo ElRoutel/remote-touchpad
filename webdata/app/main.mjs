@@ -43,6 +43,10 @@ socket.addEventListener("binds", (event) => {
     ui.updateBinds(event.detail);
 });
 
+socket.addEventListener("error", (event) => {
+    ui.showError(event.detail);
+});
+
 socket.addEventListener("close", () => {
     ui.close();
 });
