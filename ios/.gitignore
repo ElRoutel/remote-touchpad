@@ -1,0 +1,8 @@
+# Made by XcodeGen and xcodebuild
+RemoteTouchpad.xcodeproj/
+RemoteTouchpad/Info.plist
+build/
+Payload/
+*.ipa
+TouchpadCore/.build/
+TouchpadCore/.swiftpm/

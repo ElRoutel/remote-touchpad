@@ -1,0 +1,55 @@
+name: iOS app
+on:
+  push:
+    branches:
+      - master
+      - ios-app
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yaml'
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Test the touchpad logic
+        working-directory: ios/TouchpadCore
+        run: swift test
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build without signing
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild -project RemoteTouchpad.xcodeproj -scheme RemoteTouchpad \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 200
+      - name: Package the .ipa
+        working-directory: ios
+        run: |
+          rm -rf Payload
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/RemoteTouchpad.app Payload/
+          zip -qry RemoteTouchpad.ipa Payload
+          ls -la RemoteTouchpad.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RemoteTouchpad-ipa
+          path: ios/RemoteTouchpad.ipa
+          retention-days: 90

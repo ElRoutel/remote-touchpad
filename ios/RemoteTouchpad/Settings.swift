@@ -1,0 +1,90 @@
+import Foundation
+import TouchpadCore
+
+struct HapticSettings: Codable, Equatable {
+    var enabled = true
+    /// 0...1, multiplied per kind of event
+    var intensity = 1.0
+    /// 0 is a soft thud, 1 a sharp knock
+    var sharpness = 0.55
+    /// Adds a short rumble under the knock, it feels stronger than the knock alone
+    var boost = true
+    var boostDuration = 0.035
+    var onClick = true
+    var onHold = true
+    var onRelease = true
+    var onGesture = true
+    var onButtons = true
+
+    func allows(_ kind: HapticKind) -> Bool {
+        guard enabled else { return false }
+        switch kind {
+        case .click, .rightClick, .middleClick: return onClick
+        case .hold: return onHold
+        case .release: return onRelease
+        case .gesture: return onGesture
+        case .button: return onButtons
+        }
+    }
+}
+
+struct AppSettings: Codable, Equatable {
+    var haptics = HapticSettings()
+    /// Multiplied with the speed the server sends
+    var moveSpeed = 1.0
+    var scrollSpeed = 1.0
+    var holdToClick = true
+    var holdDelay = 0.5
+    /// Read every finger sample (up to 120 per second) instead of one per screen refresh
+    var preciseTouches = true
+    var dimInBlackMode = true
+
+    private static let key = "settings.v1"
+
+    static func load() -> AppSettings {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let settings = try? JSONDecoder().decode(AppSettings.self, from: data)
+        else { return AppSettings() }
+        return settings
+    }
+
+    func save() {
+        if let data = try? JSONEncoder().encode(self) {
+            UserDefaults.standard.set(data, forKey: Self.key)
+        }
+    }
+}
+
+/// Keeps the server address, with its secret, in the keychain.
+enum AddressStore {
+    private static let service = "remote-touchpad.server"
+    private static let account = "default"
+
+    private static var query: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+    }
+
+    static func load() -> ServerAddress? {
+        var request = query
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: AnyObject?
+        guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data
+        else { return nil }
+        return try? JSONDecoder().decode(ServerAddress.self, from: data)
+    }
+
+    static func save(_ address: ServerAddress?) {
+        SecItemDelete(query as CFDictionary)
+        guard let address, let data = try? JSONEncoder().encode(address) else { return }
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
+    }
+}
