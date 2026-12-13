@@ -50,6 +50,7 @@ const COMMAND_WINDOW_LIST = "w";
 const COMMAND_WINDOW_FOCUS = "f";
 const COMMAND_BIND_LIST = "B";
 const COMMAND_BIND_RUN = "x";
+const COMMAND_WORKSPACE_NEW = "n";
 
 export default class InputController {
     #updateRate = 0;
@@ -148,5 +149,9 @@ export default class InputController {
 
     bindRun(id) {
         this.#socket.send(`${COMMAND_BIND_RUN}${id}`);
+    }
+
+    workspaceNew() {
+        this.#socket.send(COMMAND_WORKSPACE_NEW);
     }
 }

@@ -371,6 +371,18 @@ textarea:focus {
     box-shadow: var(--glass-shadow), 0 0 0 1px var(--accent), 0 0 24px rgba(250, 45, 85, 0.35);
 }
 
+#deck .page button.add {
+    justify-content: center;
+    align-items: center;
+    border-style: dashed;
+}
+
+#deck .page button.add > strong {
+    font-size: 2.5rem;
+    font-weight: 300;
+    line-height: 1;
+}
+
 #deck .page button > * {
     max-width: 100%;
     pointer-events: none;

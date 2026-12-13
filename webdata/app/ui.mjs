@@ -233,14 +233,21 @@ export default class UI {
 
     #deckItems() {
         if (this.#deckTab == "windows") {
-            return this.#windows.map((win) => ({
+            return [...this.#windows.map((win) => ({
                 lines: [win.class || win.title, win.title, `Workspace ${win.workspace}`],
                 active: win.focused,
                 onTap: () => {
                     this.#inputController.windowFocus(win.address);
                     history.back();
                 },
-            }));
+            })), {
+                lines: ["+", "New workspace"],
+                className: "add",
+                onTap: () => {
+                    this.#inputController.workspaceNew();
+                    history.back();
+                },
+            }];
         }
         return this.#binds.map((bind) => ({
             lines: [bind.label, bind.keys],
@@ -289,7 +296,10 @@ export default class UI {
             for (const item of items.slice(start, start + DECK_ITEMS_PER_PAGE)) {
                 const button = document.createElement("button");
                 button.setAttribute("tabindex", "-1");
-                button.classList.toggle("active", item.active);
+                button.classList.toggle("active", Boolean(item.active));
+                if (item.className) {
+                    button.classList.add(item.className);
+                }
                 for (const [i, line] of item.lines.entries()) {
                     const element = document.createElement(["strong", "span", "small"][i]);
                     element.textContent = line;

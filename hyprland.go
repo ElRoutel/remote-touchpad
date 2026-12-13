@@ -301,6 +301,30 @@ func readBinds(withDetails bool) ([]hyprlandBind, []string, error) {
 	return binds, labels, nil
 }
 
+// newWorkspace switches to the workspace after the highest numbered one,
+// which Hyprland creates.
+func newWorkspace() error {
+	output, err := hyprctl("-j", "workspaces")
+	if err != nil {
+		return err
+	}
+	var workspaces []struct {
+		ID int `json:"id"`
+	}
+	if err := json.Unmarshal(output, &workspaces); err != nil {
+		return err
+	}
+	last := 0
+	for _, w := range workspaces {
+		last = max(last, w.ID) // special workspaces have negative IDs
+	}
+	next := strconv.Itoa(last + 1)
+	if hyprlandIsLua() {
+		return hyprctlDispatch(fmt.Sprintf(`hl.dsp.focus({ workspace = "%s" })`, next))
+	}
+	return hyprctlDispatch("workspace", next)
+}
+
 // listBinds returns the binds shown on the page. The returned
 // hyprlandBinds are indexed by bind ID and must be used to run a bind, so
 // that only the user's own binds are ever run.

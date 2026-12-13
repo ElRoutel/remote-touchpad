@@ -72,6 +72,7 @@ const (
 	commandWindowFocus             byte = 'f'
 	commandBindList                byte = 'B'
 	commandBindRun                 byte = 'x'
+	commandWorkspaceNew            byte = 'n'
 )
 
 func isHyprlandCommand(commandWithArg string) bool {
@@ -79,7 +80,7 @@ func isHyprlandCommand(commandWithArg string) bool {
 		return false
 	}
 	switch commandWithArg[0] {
-	case commandWindowList, commandWindowFocus, commandBindList, commandBindRun:
+	case commandWindowList, commandWindowFocus, commandBindList, commandBindRun, commandWorkspaceNew:
 		return true
 	default:
 		return false
@@ -115,6 +116,11 @@ func processHyprlandCommand(ws *websocket.Conn, commandWithArg string, binds *[]
 			return errors.New("unknown bind")
 		}
 		return runBind((*binds)[id])
+	case commandWorkspaceNew:
+		if arg != "" {
+			return errors.New("unexpected argument")
+		}
+		return newWorkspace()
 	default:
 		panic("unreachable")
 	}

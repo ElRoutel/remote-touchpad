@@ -20,7 +20,8 @@ Supports Flatpak's RemoteDesktop portal (for Wayland), X11, macOS and Windows.
   `submap` binds are left out. The button only appears when running inside
   Hyprland. Works with the classic config and with the Lua config of newer
   Hyprland versions, where `hyprctl dispatch` takes Lua code. Swipe sideways
-  to see more windows or shortcuts.
+  to see more windows or shortcuts. The "+" tile opens the workspace after
+  the highest numbered one.
 * Frosted glass look.
 
 ## Installation
