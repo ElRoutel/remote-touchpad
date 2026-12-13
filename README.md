@@ -12,9 +12,15 @@ Supports Flatpak's RemoteDesktop portal (for Wayland), X11, macOS and Windows.
   created once and saved in `~/.config/remote-touchpad/secret`, so a page
   added to the home screen keeps working. `-bind` and `-secret` still
   override both.
-* Haptic feedback on taps and buttons, also in Safari on iOS 18+
-  (using the `<input type="checkbox" switch>` trick, since Safari lacks
-  `navigator.vibrate`).
+* Haptic feedback on taps and buttons, also in Safari on iOS, which lacks
+  `navigator.vibrate`: the touchpad is covered by the label of a hidden
+  `<input type="checkbox" switch>`, so the browser's own click after a one
+  finger tap toggles it and the iPhone vibrates. Since iOS 26.5 a click from
+  script no longer vibrates, so two and three finger taps and the buttons
+  only vibrate on iOS 17.4 to 26.4.
+* Black screen mode: the ◐ button turns the touchpad fully black with no
+  buttons, to feel more like a real trackpad. Hold the top right corner for
+  a moment to turn it off. It is remembered on the next visit.
 * Easier dragging and selecting: tap, then touch again and move.
   The button stays pressed for a moment after lifting the finger, so the
   finger can be repositioned; a tap ends the drag.

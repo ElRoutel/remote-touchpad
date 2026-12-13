@@ -27,6 +27,11 @@ const CLICK_VIBRATION_PATTERN = [10];
 const DECK_ITEMS_PER_PAGE = 8;
 const WINDOWS_REFRESH_INTERVAL = 2000; // milliseconds
 const ERROR_DURATION = 6000; // milliseconds
+const HINT_DURATION = 3000; // milliseconds
+// Holding this corner of the screen turns the black screen mode off
+const BLACK_EXIT_CORNER_SIZE = 90; // pixels from the top right corner
+const BLACK_EXIT_HOLD_DURATION = 800; // milliseconds
+const BLACK_EXIT_MOVE_THRESHOLD = 20; // pixels
 
 const buttons = document.querySelectorAll("button");
 const scenes = document.querySelectorAll("body > .scene");
@@ -45,6 +50,7 @@ const deckDots = deckScene.querySelector(":scope > .dots");
 const deckEmpty = deckScene.querySelector(":scope > .empty");
 const showDeckButton = document.getElementById("show-deck");
 const errorToast = document.getElementById("error");
+const hintText = document.getElementById("hint");
 const sendText = document.getElementById("send-text");
 
 export default class UI {
@@ -61,6 +67,9 @@ export default class UI {
     #binds = [];
     #deckRefreshInterval = null;
     #errorTimeout = null;
+    #hintTimeouts = [];
+    #blackExitTimeout = null;
+    #blackExitStart = null;
     #inputController;
     #mouse;
     #keyboard;
@@ -76,6 +85,11 @@ export default class UI {
             (target) => target.classList.contains("touch-input"));
         document.addEventListener("mousedown", this.#handleMousedown.bind(this));
         document.addEventListener("touchend", this.#handleTouchend.bind(this));
+        document.addEventListener("touchstart", this.#handleBlackExitTouchstart.bind(this), {passive: true});
+        document.addEventListener("touchmove", this.#handleBlackExitTouchmove.bind(this), {passive: true});
+        document.addEventListener("touchend", this.#cancelBlackExit.bind(this), {passive: true});
+        document.addEventListener("touchcancel", this.#cancelBlackExit.bind(this), {passive: true});
+        padScene.classList.toggle("black", localStorage.getItem("black-mode") == "1");
         textInput.addEventListener("input", () => { this.#updateTextInput(); });
         sendText.addEventListener("click", this.#handleSendText.bind(this));
         window.addEventListener("popstate", () => { this.#update(); });
@@ -338,6 +352,72 @@ export default class UI {
         if (this.#deckTab == "binds") {
             this.#renderDeck();
         }
+    }
+
+    setBlackMode(enabled) {
+        padScene.classList.toggle("black", enabled);
+        localStorage.setItem("black-mode", enabled ? "1" : "0");
+        if (enabled) {
+            this.#showHint("Mantén presionada la esquina superior derecha para salir");
+        } else {
+            this.#showHint("");
+        }
+    }
+
+    #showHint(message) {
+        for (const timeout of this.#hintTimeouts) {
+            clearTimeout(timeout);
+        }
+        hintText.textContent = message;
+        hintText.classList.remove("fade");
+        hintText.classList.toggle("hidden", !message);
+        if (message) {
+            this.#hintTimeouts = [
+                setTimeout(() => hintText.classList.add("fade"), HINT_DURATION),
+                setTimeout(() => hintText.classList.add("hidden"), HINT_DURATION + 1000),
+            ];
+        }
+    }
+
+    #handleBlackExitTouchstart(event) {
+        if (!padScene.classList.contains("black") || this.#activeScene != padScene ||
+            event.touches.length != 1) {
+            this.#cancelBlackExit();
+            return;
+        }
+        const touch = event.touches[0];
+        if (touch.clientX < window.innerWidth - BLACK_EXIT_CORNER_SIZE ||
+            touch.clientY > BLACK_EXIT_CORNER_SIZE) {
+            return;
+        }
+        this.#cancelBlackExit();
+        this.#blackExitStart = {x: touch.clientX, y: touch.clientY};
+        this.#blackExitTimeout = setTimeout(() => {
+            this.#blackExitTimeout = null;
+            this.#blackExitStart = null;
+            this.setBlackMode(false);
+            compat.vibrate(CLICK_VIBRATION_PATTERN);
+        }, BLACK_EXIT_HOLD_DURATION);
+    }
+
+    #handleBlackExitTouchmove(event) {
+        if (this.#blackExitStart == null) {
+            return;
+        }
+        const touch = event.touches[0];
+        if (event.touches.length != 1 ||
+            Math.hypot(touch.clientX - this.#blackExitStart.x,
+                       touch.clientY - this.#blackExitStart.y) > BLACK_EXIT_MOVE_THRESHOLD) {
+            this.#cancelBlackExit();
+        }
+    }
+
+    #cancelBlackExit() {
+        if (this.#blackExitTimeout != null) {
+            clearTimeout(this.#blackExitTimeout);
+            this.#blackExitTimeout = null;
+        }
+        this.#blackExitStart = null;
     }
 
     showError(message) {

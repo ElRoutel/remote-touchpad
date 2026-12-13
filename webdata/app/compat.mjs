@@ -75,20 +75,30 @@ export const addPointerlockchangeEventListener = (listener) => {
     }
 };
 
-// HACK: Safari on iOS doesn't support navigator.vibrate, but since iOS 18
+// Safari on iOS doesn't support navigator.vibrate, but since iOS 17.4
 // toggling a checkbox with the "switch" attribute produces haptic feedback.
-// This only works while handling a user gesture (e.g. touchend or click).
+// Since iOS 26.5 this only happens when the user's own tap toggles the switch,
+// a click() from script no longer vibrates. Surfaces that need haptics on
+// iOS cover themselves with a <label> wrapping a hidden switch and let the
+// browser's own click from the tap reach it (see tapHaptics).
+export const tapHaptics = !navigator.vibrate && "ontouchend" in document;
+
+let hapticLabel = null;
+
+// Fallback for buttons; only vibrates on iOS 17.4 to 26.4.
 const switchHapticFeedback = () => {
-    const label = document.createElement("label");
-    label.setAttribute("aria-hidden", "true");
-    label.style.display = "none";
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.setAttribute("switch", "");
-    label.appendChild(input);
-    document.head.appendChild(label);
-    label.click();
-    document.head.removeChild(label);
+    if (hapticLabel == null) {
+        hapticLabel = document.createElement("label");
+        hapticLabel.setAttribute("aria-hidden", "true");
+        hapticLabel.className = "haptic-fallback";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.tabIndex = -1;
+        input.setAttribute("switch", "");
+        hapticLabel.appendChild(input);
+        document.body.appendChild(hapticLabel);
+    }
+    hapticLabel.click();
 };
 
 export const vibrate = (pattern) => {

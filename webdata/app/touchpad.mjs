@@ -136,7 +136,12 @@ export default class Touchpad {
         if (!foundTouch) {
             return;
         }
-        event.preventDefault();
+        // On iOS the browser's own click after a tap gives the haptic
+        // feedback, preventing the default here would cancel it.
+        // touch-action: none already stops scrolling and zooming.
+        if (!compat.tapHaptics) {
+            event.preventDefault();
+        }
         this.#lastEndTimeStamp = 0;
         if (this.#draggingTimeout != null) {
             clearTimeout(this.#draggingTimeout);
@@ -161,7 +166,9 @@ export default class Touchpad {
         if (!foundTouch) {
             return;
         }
-        event.preventDefault();
+        // Let the browser's click through only for a one finger tap that
+        // clicks, it toggles the hidden switch and vibrates on iOS
+        let nativeClick = false;
         this.#lastEndTimeStamp = event.timeStamp;
         this.#inputController.pointerScroll(0, 0, true);
         if (this.#releasedCount > TOUCH_MOVE_THRESHOLD.length) {
@@ -180,6 +187,9 @@ export default class Touchpad {
                     // A tap ends the drag, a tap without dragging is a double click
                     endedDrag = this.#dragMoved;
                     this.#dragMoved = false;
+                    // The tap that ends a drag is felt like a click too
+                    nativeClick = endedDrag && compat.tapHaptics &&
+                        this.#releasedCount == 1 && !this.#moved;
                     this.#inputController.pointerButton(POINTER_BUTTON_LEFT, false);
                 }
             }
@@ -193,7 +203,11 @@ export default class Touchpad {
                     button = POINTER_BUTTON_MIDDLE;
                 }
                 this.#inputController.pointerButton(button, true);
-                compat.vibrate(CLICK_VIBRATION_PATTERN);
+                if (compat.tapHaptics && this.#releasedCount == 1) {
+                    nativeClick = true;
+                } else {
+                    compat.vibrate(CLICK_VIBRATION_PATTERN);
+                }
                 if (button == POINTER_BUTTON_LEFT) {
                     this.#draggingTimeout = setTimeout(
                         this.#handleDraggingTimeout.bind(this), DRAG_TIMEOUT);
@@ -202,6 +216,9 @@ export default class Touchpad {
                 }
             }
             this.#releasedCount = 0;
+        }
+        if (!nativeClick) {
+            event.preventDefault();
         }
     }
 
@@ -239,7 +256,9 @@ export default class Touchpad {
         if (!foundTouch) {
             return;
         }
-        event.preventDefault();
+        if (!compat.tapHaptics) {
+            event.preventDefault();
+        }
         if (this.#moved && event.timeStamp - this.#lastEndTimeStamp >= TOUCH_TIMEOUT) {
             if (this.#ongoingTouches.length == 1 || this.#dragging) {
                 this.#dragMoved = this.#dragMoved || this.#dragging;

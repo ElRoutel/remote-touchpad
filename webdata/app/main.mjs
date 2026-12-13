@@ -66,6 +66,7 @@ window.app = {
     showDeck: ui.showDeck.bind(ui),
     setDeckPage: ui.setDeckPage.bind(ui),
     setKeysPage: ui.setKeysPage.bind(ui),
+    setBlackMode: ui.setBlackMode.bind(ui),
 };
 for (const name in inputcontrollerModule) {
     if (name.startsWith("KEY_")) {

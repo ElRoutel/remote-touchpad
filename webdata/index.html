@@ -18,8 +18,11 @@
 </div>
 
 <div id="pad" class="scene touch-input mouse-input keyboard-input allow-fullscreen">
+    <!-- A tap on this label toggles the hidden switch: haptic feedback on iOS -->
+    <label class="haptic-surface touch-input" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
     <p class="background">Touchpad</p>
     <button class="top left" onclick="app.showKeys()">≡</button>
+    <button class="top center" id="black-mode" onclick="app.setBlackMode(true)">◐</button>
     <button class="top right hidden" id="show-deck" onclick="app.showDeck()">🪟</button>
     <button class="bottom left visible-if-fullscreen-enabled" onclick="app.toggleFullscreen()">⤢</button>
     <button class="bottom right" onclick="app.showTextInput()">⌨</button>
@@ -112,3 +115,4 @@
 </div>
 
 <p id="error" class="hidden"></p>
+<p id="hint" class="hidden"></p>
