@@ -8,6 +8,10 @@ Supports Flatpak's RemoteDesktop portal (for Wayland), X11, macOS and Windows.
 
 ## Changes in this fork
 
+* Same address on every start: the default port is 47100 and the secret is
+  created once and saved in `~/.config/remote-touchpad/secret`, so a page
+  added to the home screen keeps working. `-bind` and `-secret` still
+  override both.
 * Haptic feedback on taps and buttons, also in Safari on iOS 18+
   (using the `<input type="checkbox" switch>` trick, since Safari lacks
   `navigator.vibrate`).

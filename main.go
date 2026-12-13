@@ -32,6 +32,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -47,7 +48,7 @@ const (
 	authenticationRateLimit time.Duration = time.Second / 10
 	authenticationRateBurst int           = 10
 	challengeLength         int           = 12
-	defaultBind             string        = ":0"
+	defaultBind             string        = ":47100"
 	version                 string        = "1.5.6"
 	prettyAppName           string        = "Remote Touchpad"
 )
@@ -227,6 +228,35 @@ func secureRandBase64(length int) string {
 	return base64.StdEncoding.EncodeToString(b[:])
 }
 
+// savedSecret returns the secret saved in the user config directory,
+// creating it on first use, so the address stays the same between runs.
+func savedSecret() string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		log.Printf("secret not saved: %v", err)
+		return secureRandBase64(defaultSecretLength)
+	}
+	dir = filepath.Join(dir, "remote-touchpad")
+	path := filepath.Join(dir, "secret")
+	if data, err := os.ReadFile(path); err == nil {
+		if secret := strings.TrimSpace(string(data)); secret != "" {
+			return secret
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		log.Printf("secret not read: %v", err)
+		return secureRandBase64(defaultSecretLength)
+	}
+	secret := secureRandBase64(defaultSecretLength)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		log.Printf("secret not saved: %v", err)
+		return secret
+	}
+	if err := os.WriteFile(path, []byte(secret+"\n"), 0o600); err != nil {
+		log.Printf("secret not saved: %v", err)
+	}
+	return secret
+}
+
 func main() {
 	terminal.SetTitle(prettyAppName)
 	var bind, certFile, keyFile, secret string
@@ -234,7 +264,7 @@ func main() {
 	var config config
 	flag.BoolVar(&showVersion, "version", false, "show program's version number and exit")
 	flag.StringVar(&bind, "bind", defaultBind, "bind server to [HOSTNAME]:PORT")
-	flag.StringVar(&secret, "secret", "", "shared secret for client authentication")
+	flag.StringVar(&secret, "secret", "", "shared secret for client authentication (default: saved in the user config directory)")
 	flag.StringVar(&certFile, "cert", "", "file containing TLS certificate")
 	flag.StringVar(&keyFile, "key", "", "file containing TLS private key")
 	flag.UintVar(&config.UpdateRate, "update-rate", 30, "number of updates per second")
@@ -256,7 +286,7 @@ func main() {
 	}
 	tls := certFile != "" && keyFile != ""
 	if secret == "" {
-		secret = secureRandBase64(defaultSecretLength)
+		secret = savedSecret()
 	}
 	if len(inputcontrol.Controllers) == 0 {
 		log.Fatal("compiled without controller")
