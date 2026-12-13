@@ -4,7 +4,11 @@ import TouchpadCore
 struct KeysView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @AppStorage("keys-page") private var page = 0
+
+    /// In landscape the sheet is short, so the keys get shorter.
+    private var compact: Bool { verticalSizeClass == .compact }
 
     private let decimal = Locale.current.decimalSeparator ?? "."
 
@@ -52,17 +56,23 @@ struct KeysView: View {
     }
 
     private func grid(_ rows: [[Item]]) -> some View {
-        VStack(spacing: 12) {
-            ForEach(rows.indices, id: \.self) { r in
-                HStack(spacing: 12) {
-                    ForEach(rows[r].indices, id: \.self) { c in
-                        button(rows[r][c])
+        // A scroll view keeps every key inside the page, so taps reach it
+        // even when the page is shorter than the keys (landscape).
+        ScrollView {
+            VStack(spacing: compact ? 8 : 12) {
+                ForEach(rows.indices, id: \.self) { r in
+                    HStack(spacing: compact ? 8 : 12) {
+                        ForEach(rows[r].indices, id: \.self) { c in
+                            button(rows[r][c])
+                        }
                     }
                 }
             }
-            Spacer(minLength: 30)
+            .padding(.horizontal, 16)
+            .padding(.top, compact ? 8 : 16)
+            .padding(.bottom, 40)
         }
-        .padding(16)
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     @ViewBuilder
@@ -72,14 +82,14 @@ struct KeysView: View {
             Button { model.key(key) } label: {
                 Image(systemName: symbol)
                     .font(.title2)
-                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .frame(maxWidth: .infinity, minHeight: compact ? 40 : 56)
             }
             .buttonStyle(.bordered)
         case .text(let value):
             Button { model.text(value) } label: {
                 Text(value)
                     .font(.title2.monospacedDigit())
-                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .frame(maxWidth: .infinity, minHeight: compact ? 40 : 56)
             }
             .buttonStyle(.bordered)
         }

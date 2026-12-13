@@ -6,10 +6,14 @@ import TouchpadCore
 struct DeckView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var windowsPage = 0
     @State private var bindsPage = 0
 
     private let perPage = 8
+
+    /// In landscape the sheet is short, so the cards go 4 across and get smaller.
+    private var compact: Bool { verticalSizeClass == .compact }
     private let refresh = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     private struct Item: Identifiable {
@@ -105,27 +109,31 @@ struct DeckView: View {
     }
 
     private func page(_ items: [Item]) -> some View {
-        VStack {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
-                      spacing: 12) {
+        // A scroll view keeps every card inside the page, so taps reach it
+        // even when the page is shorter than the cards (landscape).
+        ScrollView {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: compact ? 4 : 2),
+                      spacing: compact ? 8 : 12) {
                 ForEach(items) { item in
                     Button(action: item.action) {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: compact ? 2 : 4) {
                             ForEach(item.lines.indices, id: \.self) { i in
                                 line(item.lines[i], index: i, isAdd: item.isAdd)
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
-                        .padding(12)
+                        .frame(maxWidth: .infinity, minHeight: compact ? 60 : 84, alignment: .leading)
+                        .padding(compact ? 8 : 12)
                         .background(item.active ? Color.accentColor.opacity(0.35) : Color(white: 0.15),
                                     in: RoundedRectangle(cornerRadius: 14))
+                        .contentShape(RoundedRectangle(cornerRadius: 14))
                     }
                     .buttonStyle(.plain)
                 }
             }
-            Spacer(minLength: 40)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 40)
         }
-        .padding(.horizontal, 16)
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     @ViewBuilder
