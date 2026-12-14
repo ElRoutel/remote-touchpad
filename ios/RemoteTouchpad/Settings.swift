@@ -39,8 +39,35 @@ struct AppSettings: Codable, Equatable {
     /// Read every finger sample (up to 120 per second) instead of one per screen refresh
     var preciseTouches = true
     var dimInBlackMode = true
+    /// How much the pointer speeds up with the finger, like macOS: 0 is linear
+    var acceleration = 1.0
+    /// Two finger scrolling keeps going after a flick
+    var scrollInertia = true
+    /// Ignore the palm, big contacts and fingers resting on the edge
+    var palmRejection = true
+    /// Contacts with a bigger radius, in points, are a palm
+    var palmRadius = 35.0
 
     private static let key = "settings.v1"
+
+    init() {}
+
+    // Reads saved settings from older versions too: what is missing keeps its default
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let defaults = AppSettings()
+        haptics = try c.decodeIfPresent(HapticSettings.self, forKey: .haptics) ?? defaults.haptics
+        moveSpeed = try c.decodeIfPresent(Double.self, forKey: .moveSpeed) ?? defaults.moveSpeed
+        scrollSpeed = try c.decodeIfPresent(Double.self, forKey: .scrollSpeed) ?? defaults.scrollSpeed
+        holdToClick = try c.decodeIfPresent(Bool.self, forKey: .holdToClick) ?? defaults.holdToClick
+        holdDelay = try c.decodeIfPresent(Double.self, forKey: .holdDelay) ?? defaults.holdDelay
+        preciseTouches = try c.decodeIfPresent(Bool.self, forKey: .preciseTouches) ?? defaults.preciseTouches
+        dimInBlackMode = try c.decodeIfPresent(Bool.self, forKey: .dimInBlackMode) ?? defaults.dimInBlackMode
+        acceleration = try c.decodeIfPresent(Double.self, forKey: .acceleration) ?? defaults.acceleration
+        scrollInertia = try c.decodeIfPresent(Bool.self, forKey: .scrollInertia) ?? defaults.scrollInertia
+        palmRejection = try c.decodeIfPresent(Bool.self, forKey: .palmRejection) ?? defaults.palmRejection
+        palmRadius = try c.decodeIfPresent(Double.self, forKey: .palmRadius) ?? defaults.palmRadius
+    }
 
     static func load() -> AppSettings {
         guard let data = UserDefaults.standard.data(forKey: key),

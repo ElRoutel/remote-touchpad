@@ -16,7 +16,7 @@ struct PadScreen: View {
                     .allowsHitTesting(false)
             }
 
-            TouchpadSurface(engine: model.engine, preciseTouches: model.settings.preciseTouches)
+            TouchpadSurface(filter: model.filter, preciseTouches: model.settings.preciseTouches)
                 .ignoresSafeArea()
 
             if model.blackMode {

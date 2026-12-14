@@ -60,6 +60,24 @@ struct SettingsView: View {
                     Text("La lectura precisa usa cada muestra del dedo (hasta 120 por segundo) en vez de una por cuadro.")
                 }
 
+                Section {
+                    LabeledSlider(title: "Aceleración", value: $model.settings.acceleration, range: 0...2,
+                                  format: { $0 < 0.05 ? "Lineal" : String(format: "%.1f", $0) })
+                    Toggle("Scroll con inercia", isOn: $model.settings.scrollInertia)
+                    Toggle("Ignorar la palma y los bordes", isOn: $model.settings.palmRejection)
+                    if model.settings.palmRejection {
+                        LabeledSlider(title: "Tamaño de palma", value: $model.settings.palmRadius, range: 20...60,
+                                      format: { "\(Int($0)) pt" })
+                        LabeledContent("Tu último dedo",
+                                       value: model.filter.lastFingerRadius > 0
+                                           ? "\(Int(model.filter.lastFingerRadius.rounded())) pt" : "Toca el pad")
+                    }
+                } header: {
+                    Text("Como en la Mac")
+                } footer: {
+                    Text("Con aceleración, los movimientos lentos son precisos y los rápidos cruzan la pantalla. Lo que toque más grande que el tamaño de palma se ignora, igual que un dedo quieto en la orilla. Si el scroll sigue de más en alguna app, apaga la inercia.")
+                }
+
                 Section("Pantalla negra") {
                     Toggle("Bajar el brillo al mínimo", isOn: $model.settings.dimInBlackMode)
                 }
@@ -70,8 +88,10 @@ struct SettingsView: View {
                     gestureRow("1 dedo quieto", "Clic sostenido")
                     gestureRow("2 dedos, toque", "Clic derecho")
                     gestureRow("2 dedos, mover", "Scroll")
+                    gestureRow("2 dedos, deslizar y soltar", "Scroll con inercia")
                     gestureRow("3 dedos, toque", "Clic central")
                     if model.serverConfig.hyprland {
+                        gestureRow("3 o 4 dedos a los lados", "Cambiar de escritorio")
                         gestureRow("3 dedos arriba o abajo", "Pantalla completa")
                         gestureRow("4 dedos arriba / abajo", "Zoom")
                         gestureRow("4 dedos, doble toque", "Ventanas")

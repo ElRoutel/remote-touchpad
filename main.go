@@ -60,6 +60,9 @@ type config struct {
 	MouseScrollSpeed float64 `json:"mouseScrollSpeed"`
 	MouseMoveSpeed   float64 `json:"mouseMoveSpeed"`
 	Hyprland         bool    `json:"hyprland"`
+	// WorkspaceSwitch tells clients that the 'W' command exists, older
+	// servers close the connection on commands they do not know
+	WorkspaceSwitch bool `json:"workspaceSwitch"`
 }
 
 const (
@@ -76,6 +79,7 @@ const (
 	commandWorkspaceNew            byte = 'n'
 	commandFullscreen              byte = 'F'
 	commandZoom                    byte = 'Z'
+	commandWorkspaceSwitch         byte = 'W'
 )
 
 func isHyprlandCommand(commandWithArg string) bool {
@@ -84,7 +88,7 @@ func isHyprlandCommand(commandWithArg string) bool {
 	}
 	switch commandWithArg[0] {
 	case commandWindowList, commandWindowFocus, commandBindList, commandBindRun, commandWorkspaceNew,
-		commandFullscreen, commandZoom:
+		commandFullscreen, commandZoom, commandWorkspaceSwitch:
 		return true
 	default:
 		return false
@@ -138,6 +142,15 @@ func processHyprlandCommand(ws *websocket.Conn, commandWithArg string, binds *[]
 			return zoom(false)
 		default:
 			return errors.New("invalid zoom direction")
+		}
+	case commandWorkspaceSwitch:
+		switch arg {
+		case "+":
+			return switchWorkspace(true)
+		case "-":
+			return switchWorkspace(false)
+		default:
+			return errors.New("invalid workspace direction")
 		}
 	default:
 		panic("unreachable")
@@ -291,6 +304,7 @@ func main() {
 	flag.Float64Var(&config.MouseScrollSpeed, "mouse-scroll-speed", 1, "mouse scroll speed multiplier")
 	flag.Parse()
 	config.Hyprland = hyprlandAvailable()
+	config.WorkspaceSwitch = config.Hyprland
 	if showVersion {
 		fmt.Println(version)
 		return

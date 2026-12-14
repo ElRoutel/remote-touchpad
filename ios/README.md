@@ -1,7 +1,9 @@
 # Remote Touchpad para iPhone (app nativa)
 
 App de SwiftUI que habla con el mismo servidor que la página web (`remote-touchpad`
-en la PC, puerto 47100). No necesita cambios en el servidor.
+en la PC, puerto 47100). Todo funciona con el servidor de siempre, menos cambiar
+de escritorio con 3 o 4 dedos a los lados: eso usa un comando nuevo (`W+`/`W-`)
+que está en el servidor de esta rama (ver "Actualizar").
 
 Lo que trae:
 
@@ -13,11 +15,49 @@ Lo que trae:
 - Los mismos gestos de la web: toque, toque y arrastrar, dedo quieto para
   sostener el clic, 2 dedos para scroll y clic derecho, 3 dedos para clic
   central, y con Hyprland: 3 dedos arriba o abajo para pantalla completa, 4 dedos
-  para zoom y doble toque con 4 dedos para el panel de ventanas.
+  arriba o abajo para zoom y doble toque con 4 dedos para el panel de ventanas.
+- Sensación de trackpad de Mac, hecha por software:
+  - Aceleración como la de macOS: una curva suave sobre la velocidad del dedo
+    (no por eje, así las diagonales no se tuercen). Lento es preciso, rápido
+    cruza la pantalla. Ajustable en Ajustes > Como en la Mac (0 = lineal).
+  - Scroll con inercia: el scroll de 2 dedos sigue y frena al soltar
+    (el mismo frenado que el scroll de iOS) y se detiene al volver a tocar.
+  - Rechazo de palma: se ignora lo que toque más grande que un dedo, un dedo
+    quieto en la orilla hasta que se mueva, y los toques de menos de 20 ms.
+    En Ajustes se ve el tamaño de tu último dedo para calibrar.
+  - Con Hyprland: 3 o 4 dedos a los lados cambian de escritorio (el siguiente o
+    el anterior que esté abierto en ese monitor), como los Spaces de la Mac.
 - Panel de ventanas y atajos de Hyprland, con botón de escritorio nuevo.
 - Teclas multimedia, flechas, teclado numérico y envío de texto.
 - Pantalla negra que baja el brillo; se sale manteniendo la esquina superior derecha.
 - Escáner de QR para la dirección que imprime el servidor; la clave se guarda en el llavero.
+
+## Actualizar (si ya la tienes instalada)
+
+1. Trae los cambios y corre las pruebas de la lógica:
+
+   ```bash
+   cd remote-touchpad && git checkout ios-app && git pull
+   cd ios/TouchpadCore && swift test
+   ```
+
+2. Compila el `.ipa` y reinstálalo con iloader (Import IPA), como la primera vez:
+
+   ```bash
+   cd .. && xtool dev build --ipa -c release   # queda en ios/xtool/RemoteTouchpad.ipa
+   ```
+
+   Los ajustes guardados se conservan; las opciones nuevas empiezan encendidas.
+
+3. Para cambiar de escritorio con 3 o 4 dedos a los lados, recompila el
+   servidor desde esta misma rama y reinícialo:
+
+   ```bash
+   cd .. && go build -tags portal,uinput,x11 -o ~/go/bin/remote-touchpad .
+   ```
+
+   Con el servidor viejo, ese gesto solo muestra un aviso de actualizar el
+   servidor; lo demás sigue igual.
 
 ## Compilar e instalar desde Arch con xtool
 

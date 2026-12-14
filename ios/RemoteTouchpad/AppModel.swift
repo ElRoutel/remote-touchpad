@@ -38,6 +38,8 @@ final class AppModel: ObservableObject {
 
     let haptics: HapticPlayer
     let engine: TouchpadEngine
+    /// What the screen talks to: keeps palms and resting fingers away from the engine
+    let filter: TouchFilter
     private let scheduler: DispatchScheduler
     private let client: WebSocketClient
     private let sender: InputSender
@@ -53,7 +55,9 @@ final class AppModel: ObservableObject {
         self.scheduler = scheduler
         let client = WebSocketClient()
         self.client = client
-        engine = TouchpadEngine(scheduler: scheduler)
+        let engine = TouchpadEngine(scheduler: scheduler)
+        self.engine = engine
+        filter = TouchFilter(engine: engine)
         sender = InputSender(scheduler: scheduler) { text in
             MainActor.assumeIsolated {
                 client.send(text)
@@ -78,6 +82,10 @@ final class AppModel: ObservableObject {
         engine.settings.scrollSpeed = serverConfig.scrollSpeed * settings.scrollSpeed
         engine.settings.holdToClick = settings.holdToClick
         engine.settings.holdTimeout = settings.holdDelay
+        engine.settings.pointerAcceleration = settings.acceleration
+        engine.settings.inertia = settings.scrollInertia
+        filter.settings.enabled = settings.palmRejection
+        filter.settings.palmRadius = settings.palmRadius
         updateBrightness()
     }
 
@@ -91,7 +99,7 @@ final class AppModel: ObservableObject {
 
     func forgetServer() {
         client.close()
-        engine.reset()
+        filter.reset()
         AddressStore.save(nil)
         reconnectAttempts = 0
         sheet = nil
@@ -108,7 +116,7 @@ final class AppModel: ObservableObject {
 
     func connect() {
         guard let address else { return }
-        engine.reset()
+        filter.reset()
         sender.reset()
         receivedConfig = false
         phase = .connecting
@@ -135,7 +143,7 @@ final class AppModel: ObservableObject {
                 showToast(text)
             }
         case .closed(let reason):
-            engine.reset()
+            filter.reset()
             UIApplication.shared.isIdleTimerDisabled = false
             if (receivedConfig || reconnectAttempts > 0) && reconnectAttempts < 3 &&
                 UIApplication.shared.applicationState == .active {
@@ -170,7 +178,7 @@ final class AppModel: ObservableObject {
                 reconnect()
             }
         case .background:
-            engine.reset()
+            filter.reset()
             restoreBrightness()
             haptics.stop()
         default:
@@ -222,7 +230,7 @@ final class AppModel: ObservableObject {
 
     func open(_ newSheet: Sheet) {
         haptics.play(.button)
-        engine.reset()
+        filter.reset()
         sheet = newSheet
     }
 
@@ -301,6 +309,21 @@ extension AppModel: @preconcurrency TouchpadEngineDelegate {
             send(Command.zoom(true))
         case .fourFingerSwipeDown:
             send(Command.zoom(false))
+        case .threeFingerSwipeLeft, .fourFingerSwipeLeft:
+            // Like spaces on a Mac: the fingers push the desktop to the left
+            // and the next workspace comes in from the right
+            switchWorkspace(next: true)
+        case .threeFingerSwipeRight, .fourFingerSwipeRight:
+            switchWorkspace(next: false)
         }
+    }
+
+    private func switchWorkspace(next: Bool) {
+        // Older servers close the connection on a command they do not know
+        guard serverConfig.workspaceSwitch else {
+            showToast("Actualiza el servidor de la PC para cambiar de escritorio con los dedos")
+            return
+        }
+        send(Command.workspaceSwitch(next: next))
     }
 }

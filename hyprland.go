@@ -325,6 +325,19 @@ func newWorkspace() error {
 	return hyprctlDispatch("workspace", next)
 }
 
+// switchWorkspace moves to the next or previous open workspace on the
+// focused monitor, like swiping between spaces on a Mac trackpad.
+func switchWorkspace(next bool) error {
+	target := "e-1"
+	if next {
+		target = "e+1"
+	}
+	if hyprlandIsLua() {
+		return hyprctlDispatch(fmt.Sprintf(`hl.dsp.focus({ workspace = "%s" })`, target))
+	}
+	return hyprctlDispatch("workspace", target)
+}
+
 // toggleFullscreen toggles fullscreen on the active window.
 func toggleFullscreen() error {
 	if hyprlandIsLua() {

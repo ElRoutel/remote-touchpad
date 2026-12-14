@@ -46,6 +46,8 @@ public enum Command {
     public static let workspaceNew = "n"
     public static let fullscreenToggle = "F"
     public static func zoom(_ zoomIn: Bool) -> String { zoomIn ? "Z+" : "Z-" }
+    /// Next or previous open workspace on the monitor (needs a server with this command)
+    public static func workspaceSwitch(next: Bool) -> String { next ? "W+" : "W-" }
 }
 
 public struct ServerConfig: Decodable, Equatable, Sendable {
@@ -55,15 +57,19 @@ public struct ServerConfig: Decodable, Equatable, Sendable {
     public var mouseScrollSpeed: Double
     public var mouseMoveSpeed: Double
     public var hyprland: Bool
+    /// The server knows the workspace switch command (older ones drop the connection)
+    public var workspaceSwitch: Bool
 
     public init(updateRate: Int = 30, scrollSpeed: Double = 1, moveSpeed: Double = 1,
-                mouseScrollSpeed: Double = 1, mouseMoveSpeed: Double = 1, hyprland: Bool = false) {
+                mouseScrollSpeed: Double = 1, mouseMoveSpeed: Double = 1, hyprland: Bool = false,
+                workspaceSwitch: Bool = false) {
         self.updateRate = updateRate
         self.scrollSpeed = scrollSpeed
         self.moveSpeed = moveSpeed
         self.mouseScrollSpeed = mouseScrollSpeed
         self.mouseMoveSpeed = mouseMoveSpeed
         self.hyprland = hyprland
+        self.workspaceSwitch = workspaceSwitch
     }
 
     public init(from decoder: Decoder) throws {
@@ -74,10 +80,11 @@ public struct ServerConfig: Decodable, Equatable, Sendable {
         mouseScrollSpeed = try c.decodeIfPresent(Double.self, forKey: .mouseScrollSpeed) ?? 1
         mouseMoveSpeed = try c.decodeIfPresent(Double.self, forKey: .mouseMoveSpeed) ?? 1
         hyprland = try c.decodeIfPresent(Bool.self, forKey: .hyprland) ?? false
+        workspaceSwitch = try c.decodeIfPresent(Bool.self, forKey: .workspaceSwitch) ?? false
     }
 
     private enum CodingKeys: String, CodingKey {
-        case updateRate, scrollSpeed, moveSpeed, mouseScrollSpeed, mouseMoveSpeed, hyprland
+        case updateRate, scrollSpeed, moveSpeed, mouseScrollSpeed, mouseMoveSpeed, hyprland, workspaceSwitch
     }
 }
 

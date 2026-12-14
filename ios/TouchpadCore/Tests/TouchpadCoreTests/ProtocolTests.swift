@@ -67,12 +67,16 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(Command.bindRun(7), "x7")
         XCTAssertEqual(Command.zoom(true), "Z+")
         XCTAssertEqual(Command.zoom(false), "Z-")
+        XCTAssertEqual(Command.workspaceSwitch(next: true), "W+")
+        XCTAssertEqual(Command.workspaceSwitch(next: false), "W-")
     }
 
     func testParseConfig() {
         let message = ServerMessage.parse(
             #"{"updateRate":30,"scrollSpeed":1,"moveSpeed":1.5,"mouseScrollSpeed":1,"mouseMoveSpeed":1,"hyprland":true}"#)
         XCTAssertEqual(message, .config(ServerConfig(updateRate: 30, scrollSpeed: 1, moveSpeed: 1.5, hyprland: true)))
+        let newer = ServerMessage.parse(#"{"updateRate":30,"hyprland":true,"workspaceSwitch":true}"#)
+        XCTAssertEqual(newer, .config(ServerConfig(updateRate: 30, hyprland: true, workspaceSwitch: true)))
     }
 
     func testParseWindowsBindsError() {
