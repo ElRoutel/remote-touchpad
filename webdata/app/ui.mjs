@@ -52,6 +52,9 @@ const showDeckButton = document.getElementById("show-deck");
 const errorToast = document.getElementById("error");
 const hintText = document.getElementById("hint");
 const sendText = document.getElementById("send-text");
+// With "?deck" in the address the page only shows the stream deck, for a
+// second phone that stays on the windows and shortcuts
+const deckOnly = new URLSearchParams(location.search).has("deck");
 
 export default class UI {
     #activeScene = null;
@@ -77,6 +80,7 @@ export default class UI {
 
     constructor(inputController) {
         this.#inputController = inputController;
+        deckScene.classList.toggle("only", deckOnly);
         deckCarousel.addEventListener("scroll", this.#handleDeckScroll.bind(this), {passive: true});
         this.#mouse = new Mouse(inputController, mouseScene);
         this.#keyboard = new Keyboard(inputController,
@@ -256,7 +260,11 @@ export default class UI {
             this.#refreshDeck();
         }
         if (history.state != "deck") {
-            history.pushState("deck", "");
+            if (deckOnly) {
+                history.replaceState("deck", "");
+            } else {
+                history.pushState("deck", "");
+            }
         }
     }
 
@@ -275,14 +283,14 @@ export default class UI {
                 active: win.focused,
                 onTap: () => {
                     this.#inputController.windowFocus(win.address);
-                    history.back();
+                    this.#leaveDeck();
                 },
             })), {
                 lines: ["+", "New workspace"],
                 className: "add",
                 onTap: () => {
                     this.#inputController.workspaceNew();
-                    history.back();
+                    this.#leaveDeck();
                 },
             }];
         }
@@ -291,6 +299,16 @@ export default class UI {
             active: false,
             onTap: () => this.#inputController.bindRun(bind.id),
         }));
+    }
+
+    // After a window card the touchpad comes back, unless the page is
+    // only the stream deck
+    #leaveDeck() {
+        if (deckOnly) {
+            this.#inputController.windowList();
+        } else {
+            history.back();
+        }
     }
 
     // Scroll the carousel to a page
@@ -473,6 +491,8 @@ export default class UI {
         }
         if (!this.#ready) {
             this.#showScene(this.#closed ? closedScene : openingScene);
+        } else if (deckOnly && this.#deckEnabled) {
+            this.showDeck();
         } else if (compat.pointerLockElement()) {
             this.#showScene(mouseScene);
         } else if ((history.state || "").split(":")[0] == "keys") {
